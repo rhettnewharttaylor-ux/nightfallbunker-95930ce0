@@ -1,0 +1,61 @@
+{
+  "source": "https://github.com/rhettnewharttaylor-ux/nightfallbunker",
+  "capabilities": [
+    {
+      "capability": "Application code and 3D game",
+      "source": "TanStack Start, React, Three.js, React Three Fiber",
+      "outcome": "Recreate the complete game and interface in this project",
+      "status": "in_progress",
+      "next_action": "Copy the application code while retaining this project's pinned TanStack versions"
+    },
+    {
+      "capability": "Database schema",
+      "source": "Drizzle migrations for profiles, world_saves, world_members, login_names, login_attempts, world_messages, and world game channels",
+      "outcome": "Migrate to Lovable Cloud",
+      "status": "pending",
+      "next_action": "Enable Lovable Cloud and apply the schema through the migration workflow"
+    },
+    {
+      "capability": "Application records",
+      "source": "No record export in the repository",
+      "outcome": "Import existing worlds, profiles, memberships, and messages when exports are supplied",
+      "status": "pending",
+      "next_action": "Request CSV or JSON exports after the preview"
+    },
+    {
+      "capability": "Authentication identities",
+      "source": "Lovable/Supabase authentication with username and password account flows",
+      "outcome": "Migrate users to Lovable Cloud with verified email ownership and password setup",
+      "status": "pending",
+      "next_action": "Request user exports containing original user IDs and email addresses"
+    },
+    {
+      "capability": "Authorization and private world access",
+      "source": "Server functions, private world saves, memberships, and game channels",
+      "outcome": "Preserve ownership and membership boundaries in Lovable Cloud",
+      "status": "pending",
+      "next_action": "Apply access policies and verify private-world isolation"
+    },
+    {
+      "capability": "Public endpoints and schedules",
+      "source": "Repository inspection",
+      "outcome": "Preserve any detected callbacks, API routes, or scheduled jobs",
+      "status": "in_progress",
+      "next_action": "Inspect server routes and scheduled-function references"
+    },
+    {
+      "capability": "External services and secrets",
+      "source": "Lovable Cloud client integrations; no third-party provider export detected",
+      "outcome": "Use Lovable Cloud without requesting replaced-provider credentials",
+      "status": "in_progress",
+      "next_action": "Confirm no additional provider credentials are required"
+    },
+    {
+      "capability": "Verification",
+      "source": "Source tests and live game flows",
+      "outcome": "Verify build, game rules, account flows, saved worlds, and private-data isolation",
+      "status": "pending",
+      "next_action": "Run source tests and exercise the recreated app in the browser"
+    }
+  ]
+}
