@@ -1,27 +1,27 @@
 # Nightfall Bunker copy
 
-- [ ] Copy the complete game, account screens, and interface from the GitHub source.
-- [ ] Recreate saved worlds, profiles, memberships, chat, and realtime access in Lovable Cloud.
-- [ ] Run the source tests and verify the game and account flows in the browser.
+- [x] Copy the complete game, account screens, and interface from the GitHub source.
+- [x] Recreate saved worlds, profiles, memberships, chat, and realtime access in Lovable Cloud.
+- [x] Run the source tests and verify the game and account flows in the browser.
 - [ ] Import existing player and world records when CSV or JSON exports are supplied.
-- [ ] Review the pasted world-save/account data and confirm its missing fields and format before importing it.
+- [x] Review the pasted world-save/account data and confirm its missing fields and format before importing it.
 - [x] Walk the user through exporting profiles and worlds from the original project.
 - [x] Resolve the independent review findings for large-world saves, shared keypad unlocks, and active-world deletion.
 
 ## Uploaded follow-up list
 
 - [x] Fix save failures with automatic recovery and add one-click JSON world export/restore.
-- [ ] Add stealth code entry and confetti for the `nightfall` code.
+- [x] Add stealth code entry and confetti for the `nightfall` code.
 - [ ] Add Haunted Mode.
 - [ ] Add remote player controls.
 - [ ] Add Ghost / Appear Offline.
 - [ ] Add customizable animal bomb sizes.
 - [ ] Make multiplayer code actions instant without the share-tools gate.
 - [ ] Add an external remote admin dashboard.
-- [ ] Add flight descend controls.
-- [ ] Make barriers removable.
-- [ ] Add instant flood draining and the 3141 Drain Flood button.
-- [ ] Polish and verify coded keypad doors.
+- [x] Add flight descend controls.
+- [x] Make barriers removable.
+- [x] Add instant flood draining and the 3141 Drain Flood button.
+- [x] Polish and verify coded keypad doors.
 - [ ] Add water receding physics, sponge blocks, and evaporation.
 - [ ] Fix duplicate saves and shared-world syncing, with host/shared badges.
 - [ ] Complete host-authoritative multiplayer synchronization.
