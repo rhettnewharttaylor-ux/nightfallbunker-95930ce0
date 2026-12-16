@@ -20,7 +20,7 @@ export const SHRUB = 21;
 export const GENERATOR = 22, WIRE = 23, POWER_LAMP = 24, POWER_DOOR = 25, SHOCK_FENCE = 26;
 export const TURRET = 27, WOOD_BARRICADE = 28, STEEL_BARRICADE = 29, BED = 30;
 export const GLASS = 31, STONE_BRICKS = 32, IRON_BARS = 33, TORCH = 34;
-export const BARRIER = 35, KEYPAD_DOOR = 36, SPONGE = 37;
+export const BARRIER = 35, KEYPAD_DOOR = 36, SPONGE = 37, SIGN = 40;
 /** Reserved IDs from removed energy items; accepted only when migrating old saves. */
 export const RETIRED_ENERGY_BLOCKS = new Set([38, 39]);
 /** Blocks you can walk through. */
@@ -65,6 +65,7 @@ export const BLOCKS: Record<number, { name: string; color: [number, number, numb
   [BED]: { name: "Bunker cot", color: [0.38, 0.52, 0.39], hardness: 0.8, hp: 5 },
   [BARRIER]: { name: "Barrier", color: [0.94, 0.18, 0.15], hardness: Infinity, hp: Infinity },
   [KEYPAD_DOOR]: { name: "Keypad door", color: [0.32, 0.63, 0.58], hardness: 5, hp: Infinity },
+  [SIGN]: { name: "Sign", color: [0.74, 0.56, 0.33], hardness: 0.4, hp: 2 },
   [SPONGE]: { name: "Sponge", color: [0.94, 0.82, 0.27], hardness: 0.5, hp: 3 },
 };
 
@@ -93,6 +94,7 @@ export class World {
   bunkers: { x: number; y: number; z: number; entrance: [number, number, number]; hidden: boolean; variant?: "entry" | "store" | "deep" | undefined; vents?: boolean | undefined }[] = [];
   poweredDoors = new Set<string>();
   keypadDoors = new Map<string, { pin: string; open: boolean }>();
+  signs = new Map<string, string>();
   private sponges = new Set<number>();
   /** Called for every block change; multiplayer uses it to share edits. */
   onEdit: ((x: number, y: number, z: number, b: number) => void) | null = null;
@@ -108,6 +110,7 @@ export class World {
       return;
     }
     const old = this.data[i];
+    if (old === SIGN) this.signs.delete(`${x},${y},${z}`);
     if (old === KEYPAD_DOOR) {
       const baseY = this.get(x, y - 1, z) === KEYPAD_DOOR ? y - 1 : y;
       this.keypadDoors.delete(`${x},${baseY},${z}`);
@@ -237,7 +240,7 @@ export class World {
     if (this.w !== W || this.d !== D) { this.w = W; this.d = D; this.data = new Uint8Array(W * D * H); }
     this.generating = true; this.waterQueue.clear(); this.waterLevels.clear(); this.waterTime = 0; this.chunkVersions.clear();
     this.data.fill(0);
-    this.bunkers = []; this.poweredDoors.clear(); this.keypadDoors.clear(); this.sponges.clear();
+    this.bunkers = []; this.poweredDoors.clear(); this.keypadDoors.clear(); this.signs.clear(); this.sponges.clear();
     const cx = W / 2, cz = D / 2;
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) {
       const n = smooth(x / 14, z / 14, seed) * 0.65 + smooth(x / 5, z / 5, seed + 7) * 0.35;

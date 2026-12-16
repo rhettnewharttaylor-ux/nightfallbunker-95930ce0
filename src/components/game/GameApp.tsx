@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Scene } from "./Scene";
 import { TouchControls } from "./TouchControls";
+import { NavigationTools } from "./NavigationTools";
 import { BunkerMap } from "./BunkerMap";
 import { Inventory } from "./Inventory";
 import { AccountWorlds } from "./AccountWorlds";
@@ -337,7 +338,7 @@ export default function GameApp() {
               <li>Watch your health and breath underwater. Long falls hurt. Bandages heal ({touch ? "Heal" : "H"}).</li>
               <li>Hidden bunkers are buried around the map — look for vents poking out of the ground.</li>
             </ol>}
-            {menuView === "map" && <BunkerMap game={game} />}
+            {menuView === "map" && <><BunkerMap game={game} /><NavigationTools game={game} /></>}
             {menuView === "settings" && <div className="mt-4 max-h-[60vh] space-y-3 overflow-y-auto text-left text-xs text-hud-ink/80">
               <Preferences value={prefs} change={changePrefs} />
               <label className="flex items-center justify-between gap-3"><span>Show item name when switching</span><input type="checkbox" checked={showLabel} onChange={(e) => toggleLabel(e.target.checked)} /></label>

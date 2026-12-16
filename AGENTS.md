@@ -33,3 +33,5 @@ use the editor.
 
 - World JSON backups go through `src/game/backup.ts` and the shared snapshot schema, so every saved field round-trips through the same validation as cloud saves.
 - Keypad metadata changes go through `applyKeypadDoors` and `World.doorChanged`, keeping multiplayer lock state and terrain rendering synchronized.
+
+- Navigation rules live in `src/game/navigation.ts`; waypoint and sign data must round-trip through the shared snapshot schema so backups preserve them.

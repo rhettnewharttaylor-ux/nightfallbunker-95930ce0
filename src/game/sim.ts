@@ -1,8 +1,10 @@
 // Game rules and simulation. Plain TypeScript; the scene only draws this state.
+import type { z } from "zod";
+import type { waypointSchema } from "./navigation";
 import { poweredNetwork } from "./power";
 import type { SharedAction, SharedPlayer } from "./multiplayer";
 import { clearShot, enclosedRoom, hordeQuota, hordeSpeed, SLEEP_SAFE_RADIUS, TURRET_DAMAGE, TURRET_INTERVAL } from "./defense";
-import { World, W, D, AIR, GRASS, DIRT, STONE, LOG, LEAVES, PLANKS, BRICK, ORE, STEEL, BLOCKS, raycast, WATER, LAVA, DOOR, SPIKES, LAMP, BIRCH, SEA, LADDER, VENT, BLAST_DOOR, CONCRETE, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, GLASS, STONE_BRICKS, IRON_BARS, TORCH, SAND, BARRIER, KEYPAD_DOOR, SPONGE, setMapSize, MAP_SIZES, type MapSize } from "./world";
+import { World, W, D, AIR, GRASS, DIRT, STONE, LOG, LEAVES, PLANKS, BRICK, ORE, STEEL, BLOCKS, raycast, WATER, LAVA, DOOR, SPIKES, LAMP, BIRCH, SEA, LADDER, VENT, BLAST_DOOR, CONCRETE, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, GLASS, STONE_BRICKS, IRON_BARS, TORCH, SAND, BARRIER, KEYPAD_DOOR, SPONGE, SIGN, setMapSize, MAP_SIZES, type MapSize } from "./world";
 export type WorldSettings = { seed: string; size: MapSize; dayLen: number; creative?: boolean };
 
 export const DAY_LEN = 140, NIGHT_LEN = 80, CYCLE = DAY_LEN + NIGHT_LEN;
@@ -11,7 +13,7 @@ const AIR_MAX = 10, PLACE_REPEAT = 0.25, SAFE_FALL_SPEED = 13, FALL_DMG = 7, DRO
 const PW = 0.3, PH = 1.75, EYE = 1.6;
 
 export const BANDAGE = 100, PICKAXE = 101, SWORD = 102, BOMB = 103, MOB_BOMB = 104, WATER_VACUUM = 105;
-export const HOTBAR = [DIRT, PLANKS, STONE, BRICK, STEEL, LOG, DOOR, SPIKES, LAMP, LADDER, VENT, BLAST_DOOR, CONCRETE, BOMB, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, WATER, LAVA, SAND, GLASS, STONE_BRICKS, IRON_BARS, TORCH, MOB_BOMB, WATER_VACUUM, BARRIER, KEYPAD_DOOR, SPONGE];
+export const HOTBAR = [DIRT, PLANKS, STONE, BRICK, STEEL, LOG, DOOR, SPIKES, LAMP, LADDER, VENT, BLAST_DOOR, CONCRETE, BOMB, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, WATER, LAVA, SAND, GLASS, STONE_BRICKS, IRON_BARS, TORCH, MOB_BOMB, WATER_VACUUM, BARRIER, KEYPAD_DOOR, SPONGE, SIGN];
 export const HOTBAR_SLOTS = 10;
 export const ITEM_NAMES: Record<number, string> = { [BANDAGE]: "Bandage", [PICKAXE]: "Pickaxe", [SWORD]: "Sword", [LEAVES]: "Fiber", [BOMB]: "Clearing bomb", [MOB_BOMB]: "Mob charge", [WATER_VACUUM]: "Water vacuum" };
 export const itemName = (i: number) => ITEM_NAMES[i] ?? BLOCKS[i]?.name ?? "?";
@@ -31,6 +33,7 @@ export const RECIPES: Recipe[] = [
   { id: "concrete", label: "Reinforced concrete ×4", out: CONCRETE, qty: 4, cost: [[STONE, 4], [ORE, 1]], hint: "Heavy-duty bunker walls and ceilings." },
   { id: "bomb", label: "Clearing bomb", out: BOMB, qty: 1, cost: [[ORE, 6], [STONE, 4]], hint: "Excavates a 4-block radius after a 3-second fuse." },
   { id: "generator", label: "Generator", out: GENERATOR, qty: 1, cost: [[STEEL, 2], [ORE, 3]], hint: "Powers connected wired parts without fuel." },
+  { id: "sign", label: "Sign", out: SIGN, qty: 1, cost: [[PLANKS, 2]], hint: "Write a message from the map menu while looking at it." },
   { id: "sponge", label: "Sponge", out: SPONGE, qty: 1, cost: [[LEAVES, 6], [SAND, 2]], hint: "Keeps a 5×5×5 area dry while placed." },
   { id: "wire", label: "Copper wire ×6", out: WIRE, qty: 6, cost: [[ORE, 1]], hint: "Connect a generator to powered parts." },
   { id: "plight", label: "Powered light ×2", out: POWER_LAMP, qty: 2, cost: [[ORE, 1], [STONE, 1]], hint: "Bright when connected to power." },
@@ -65,6 +68,7 @@ type Body = { x: number; y: number; z: number; vy: number; ground: boolean };
 
 export class Game {
   world = new World();
+  waypoints: z.infer<typeof waypointSchema>[] = [];
   status: "title" | "playing" | "dead" = "title";
   paused = false;
   netRole: "host" | "follower" | null = null;
@@ -259,7 +263,7 @@ export class Game {
     this.keypadPin = "";
     this.p = { x: W / 2 + 0.5, y: this.world.surface(W / 2, D / 2) + 0.01, z: D / 2 + 0.5, vy: 0, ground: false, yaw: Math.PI, pitch: 0, health: 100 };
     this.inv = { [PLANKS]: 6 };
-    this.tools = { pick: false, sword: false };
+    this.tools = { pick: false, sword: false }; this.waypoints = [];
     this.time = 12; this.day = 1; this.nightsSurvived = 0; this.kills = 0;
     this.zombies = []; this.animals = []; this.spawnAnimals(); this.spawnFish(); this.spawnQuota = 0; this.spawnedThisNight = 0;
     this.status = "playing"; this.paused = false; this.toasts = [];

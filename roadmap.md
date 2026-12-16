@@ -32,6 +32,6 @@
 - [ ] Add craftable river rafts.
 - [ ] Add weapons, combat, and hunting.
 - [ ] Add player armor and equipment.
-- [ ] Add waypoints, signs, and world export/import.
+- [ ] Add waypoints, signs, and world export/import. Local pin/sign controls and save round-trip are added and unit-tested; map markers, readable in-world signs, multiplayer sync, and browser verification remain.
 - [ ] Add dynamic audio and footsteps.
 - [ ] Polish multiplayer chat.
