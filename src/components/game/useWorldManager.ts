@@ -34,7 +34,7 @@ export function useWorldManager(game: Game) {
       const result = await saveFn({ data: { id: current.id, revision: current.revision, name: nameRef.current.trim() || "My bunker world", snapshot: JSON.stringify(snapshotGame(game)) } });
       if (userRef.current?.id !== owner) return false;
       active.current = { ...current, revision: result.revision };
-      setOnline((o) => o ?? { id: current.id, host: true, ownerId: owner });
+      setOnline((o) => o?.id === current.id ? o : { id: current.id, host: true, ownerId: owner });
       setMessage("Saved to your account");
       await queryClient.invalidateQueries({ queryKey: ["worlds", owner] });
       return true;
@@ -75,7 +75,7 @@ export function useWorldManager(game: Game) {
   const remove = async (id: string) => {
     if (busy.current || !user || !window.confirm("Permanently delete this saved world?")) return;
     busy.current = true; setPending(true);
-    try { await removeFn({ data: { id } }); if (active.current?.id === id) active.current = null; await queryClient.invalidateQueries({ queryKey: ["worlds", user.id] }); setMessage("World deleted"); }
+    try { await removeFn({ data: { id } }); if (active.current?.id === id) { active.current = null; setOnline(null); } await queryClient.invalidateQueries({ queryKey: ["worlds", user.id] }); setMessage("World deleted"); }
     catch (e) { setMessage(e instanceof Error ? e.message : "Could not delete world"); }
     finally { busy.current = false; setPending(false); }
   };

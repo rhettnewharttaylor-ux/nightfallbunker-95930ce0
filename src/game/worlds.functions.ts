@@ -20,12 +20,14 @@ export const saveWorld = createServerFn({ method: "POST" }).middleware([requireS
   .inputValidator((input: { id: string; name: string; revision: number; snapshot: string }) => z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(60), revision: z.number().int().nonnegative(), snapshot: z.string().max(8_000_000) }).parse(input))
   .handler(async ({ data, context }) => {
     const snapshot = snapshotSchema.parse(JSON.parse(data.snapshot));
-    const row = { name: data.name, size: snapshot.size, day: snapshot.day, payload: snapshot as NonNullable<Json>, updated_at: new Date().toISOString(), revision: data.revision + 1 };
-    const query = data.revision === 0
-      ? context.supabase.from("world_saves").insert({ ...row, id: data.id, user_id: context.userId })
-      : context.supabase.from("world_saves").update(row).eq("id", data.id).eq("user_id", context.userId).eq("revision", data.revision);
-    const { data: saved, error } = await query.select("revision,updated_at").single();
-    if (error || !saved) throw new Error("Save failed. If this world is open on another device, reload its latest save before continuing.");
+    const { data: saved, error } = await context.supabase.rpc("save_world", {
+      p_id: data.id,
+      p_name: data.name,
+      p_size: snapshot.size,
+      p_day: snapshot.day,
+      p_payload: snapshot as NonNullable<Json>,
+    }).single();
+    if (error || !saved) throw new Error("Save failed. Please try again.");
     return saved;
   });
 export const deleteWorld = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])

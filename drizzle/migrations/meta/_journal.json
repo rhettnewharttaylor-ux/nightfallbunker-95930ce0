@@ -15,6 +15,13 @@
       "when": 1797382187445,
       "tag": "0001_secure_private_world_game_channels",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797382976088,
+      "tag": "0002_recover_nightfall_saves_and_large_worlds",
+      "breakpoints": true
     }
   ]
 }
