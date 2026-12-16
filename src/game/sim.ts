@@ -52,17 +52,27 @@ export const RECIPES: Recipe[] = [
   { id: "bandage", label: "Bandage", out: BANDAGE, qty: 1, cost: [[LEAVES, 3]], hint: "Press H to heal 40." },
 ];
 
-export type Zombie = { id: number; x: number; y: number; z: number; vy: number; hp: number; cd: number; breakT: number; ground: boolean; hurt: number; yaw: number; kind?: ZombieKind | undefined };
+export type Zombie = { scale?: number | undefined; id: number; x: number; y: number; z: number; vy: number; hp: number; cd: number; breakT: number; ground: boolean; hurt: number; yaw: number; kind?: ZombieKind | undefined };
 export type ZombieKind = "walker" | "runner" | "brute";
 export const ZOMBIE_KINDS: Record<ZombieKind, { speed: number; hp: number; dmg: number; dig: number }> = {
   walker: { speed: 1, hp: 1, dmg: 12, dig: 1 }, runner: { speed: 1.45, hp: 0.6, dmg: 8, dig: 0.7 }, brute: { speed: 0.7, hp: 2.2, dmg: 20, dig: 2 },
 };
-export type Animal = { id: number; kind: "deer" | "boar"; x: number; y: number; z: number; vy: number; ground: boolean; yaw: number; hp: number; turn: number; hurt: number };
+export type Animal = { scale?: number | undefined; id: number; kind: "deer" | "boar"; x: number; y: number; z: number; vy: number; ground: boolean; yaw: number; hp: number; turn: number; hurt: number };
 export const SPAWN_MIN = 20, SPAWN_MAX = 30;
 export type Fish = { id: number; x: number; y: number; z: number; yaw: number; turn: number };
 export type MobKind = ZombieKind | Animal["kind"];
 export type ExtendedCheat = "flight" | "invisible" | "alwaysDay" | "radar" | "mini" | "mirror";
-export type MobCharge = { x: number; y: number; z: number; fuse: number; kind: MobKind; count: number };
+export type MobSize = "mini" | "normal" | "giant" | "colossal";
+export const MOB_SIZES: Record<MobSize, number> = { mini: 0.5, normal: 1, giant: 2, colossal: 4 };
+export type MobCharge = { x: number; y: number; z: number; fuse: number; kind: MobKind; count: number; size?: MobSize | undefined };
+/** Material family used for footstep sounds. */
+export function stepMaterial(block: number) {
+  if (block === GRASS || block === LEAVES) return "grass";
+  if (block === DIRT) return "dirt";
+  if (block === PLANKS || block === LOG || block === BIRCH || block === LADDER) return "wood";
+  if (block === WATER) return "water";
+  return "stone";
+}
 export type Decoy = { id: number; x: number; y: number; z: number; yaw: number; life: number };
 type Body = { x: number; y: number; z: number; vy: number; ground: boolean };
 
@@ -79,7 +89,7 @@ export class Game {
   onNetDamage: ((id: string, damage: number) => void) | null = null;
   private sharedToolsAllowed() {
     if (!this.netRole || this.netToolsAllowed?.()) return true;
-    this.toast("Everyone must enable shared code tools first"); return false;
+    return false;
   }
   dayLen = DAY_LEN; nightLen = NIGHT_LEN;
   get cycle() { return this.dayLen + this.nightLen; }
@@ -133,7 +143,10 @@ export class Game {
   extendedSandbox = false;
   flight = false; invisible = false; alwaysDay = false; radar = false; mini = false; mirror = false;
   mobCharges: MobCharge[] = [];
-  mobLoadout: { kind: MobKind; count: number } = { kind: "walker", count: 5 };
+  mobLoadout: { kind: MobKind; count: number; size?: MobSize | undefined } = { kind: "walker", count: 5, size: "normal" };
+  /** Toggle buttons for touch screens; keyboard uses Shift (sprint) and Z (sneak). */
+  sprintToggle = false; sneakToggle = false; sneaking = false;
+  private stepDist = 0; private ambientT = 12;
   decoys: Decoy[] = [];
   /** Touch vertical flight input; shared simulation also reads Space/Control. */
   flightLift = 0;
@@ -171,9 +184,9 @@ export class Game {
     if (cheat === "flight") this.p.vy = 0;
     return true;
   }
-  giveMobCharge(kind: MobKind, count: number) {
-    if (!this.extendedSandbox || !["walker", "runner", "brute", "deer", "boar"].includes(kind) || !Number.isInteger(count) || count < 1 || count > 25) return false;
-    this.mobLoadout = { kind, count }; this.inv[MOB_BOMB] = (this.inv[MOB_BOMB] ?? 0) + 1;
+  giveMobCharge(kind: MobKind, count: number, size: MobSize = "normal") {
+    if (!this.extendedSandbox || !["walker", "runner", "brute", "deer", "boar"].includes(kind) || !Number.isInteger(count) || count < 1 || count > 25 || !(size in MOB_SIZES)) return false;
+    this.mobLoadout = { kind, count, size }; this.inv[MOB_BOMB] = (this.inv[MOB_BOMB] ?? 0) + 1;
     this.equip(MOB_BOMB); this.toast("Mob charge equipped"); return true;
   }
   safeTeleport() {
@@ -273,7 +286,7 @@ export class Game {
     this.selected = 0; this.hotbar = HOTBAR.slice(0, HOTBAR_SLOTS); this.bombs = []; this.blastFlash = 0;
     this.sandbox = false; this.infinite = false; this.invincible = false; this.instantDig = false;
     this.extendedSandbox = false; this.flight = false; this.invisible = false; this.alwaysDay = false; this.radar = false; this.mini = false; this.mirror = false;
-    this.flightLift = 0; this.mobCharges = []; this.decoys = []; this.mobLoadout = { kind: "walker", count: 5 };
+    this.flightLift = 0; this.mobCharges = []; this.decoys = []; this.mobLoadout = { kind: "walker", count: 5, size: "normal" }; this.sprintToggle = false; this.sneakToggle = false; this.sneaking = false;
     this.creative = !!opts.creative; this.powered = new Set(); this.powerT = 0;
     if (this.creative) { this.sandbox = true; this.infinite = true; this.invincible = true; this.instantDig = true; }
     this.defenseParts = []; this.turretCooldowns.clear(); this.turretAim.clear(); this.shots = []; this.powerVersion = -1; this.sirenDay = 0;
@@ -668,16 +681,24 @@ export class Game {
     let mz = -Math.cos(p.yaw) * f - Math.sin(p.yaw) * r;
     if (this.mirror) { mx *= -1; mz *= -1; }
     const len = Math.max(1, Math.hypot(mx, mz));
-    const sp = SPEED * (k.has("ShiftLeft") ? 1.4 : 1);
+    this.sneaking = !this.flight && (k.has("KeyZ") || this.sneakToggle);
+    const sp = SPEED * (this.sneaking ? 0.4 : (k.has("ShiftLeft") || k.has("ShiftRight") || this.sprintToggle) ? 1.4 : 1);
     mx = (mx / len) * sp * dt; mz = (mz / len) * sp * dt;
+    // Sneaking on the ground never walks off a ledge (Minecraft-style edge safety).
+    if (this.sneaking && p.ground) {
+      if (!this.supported(p.x + mx, p.z, p.y)) mx = 0;
+      if (!this.supported(p.x + mx, p.z + mz, p.y)) mz = 0;
+    }
     const swim = this.world.get(Math.floor(p.x), Math.floor(p.y + 0.4), Math.floor(p.z)) === WATER;
     if ((k.has("Space") || this.jumpHeld) && (p.ground || swim)) p.vy = swim ? 3.2 : JUMP;
     const onLadder = this.world.get(Math.floor(p.x), Math.floor(p.y + 0.1), Math.floor(p.z)) === LADDER || this.world.get(Math.floor(p.x), Math.floor(p.y + 1), Math.floor(p.z)) === LADDER;
     // move() applies gravity: compensate while attached to a ladder so idle means idle.
     if (onLadder) p.vy = ((k.has("Space") || k.has("KeyW") || this.jumpHeld || this.stick.y > 0.3) ? 3.5 : (k.has("KeyS") || this.stick.y < -0.3) ? -3 : 0) + GRAVITY * dt * (swim ? 0.3 : 1);
     if (this.flight) p.vy = ((k.has("Space") || this.jumpHeld ? 1 : 0) - (k.has("ControlLeft") || k.has("ControlRight") ? 1 : 0) + this.flightLift) * SPEED + GRAVITY * dt * (swim ? 0.3 : 1);
-    const wasGround = p.ground, fallVy = p.vy;
+    const wasGround = p.ground, fallVy = p.vy, beforeX = p.x, beforeZ = p.z;
     const blocked = this.move(p, mx, mz, dt, PW, PH);
+    this.footsteps(Math.hypot(p.x - beforeX, p.z - beforeZ), swim, onLadder);
+    this.ambience(dt);
     // Shore exit: swimming into a 1-block ledge hops you out.
     if (swim && blocked && (mx || mz) && !this.world.solid(Math.floor(p.x + Math.sign(mx) * 0.6), Math.floor(p.y + 1.1), Math.floor(p.z + Math.sign(mz) * 0.6))) p.vy = 6;
     // Fall damage on hard landings (water and ladders break the fall).
@@ -774,7 +795,30 @@ export class Game {
     if (p.health <= 0) { p.health = 0; this.status = "dead"; }
   }
 
+  /** True when any corner of the player's footprint stands over a solid block. */
+  supported(x: number, z: number, y: number) {
+    const fy = Math.floor(y - 0.05);
+    for (const dx of [-PW, PW]) for (const dz of [-PW, PW]) if (this.world.solid(Math.floor(x + dx), fy, Math.floor(z + dz))) return true;
+    return false;
+  }
+  private footsteps(moved: number, swim: boolean, ladder: boolean) {
+    if (!(this.p.ground || swim || ladder) || this.flight || moved <= 0) { this.stepDist = 0; return; }
+    this.stepDist += moved;
+    if (this.stepDist < 1.7) return;
+    this.stepDist = 0;
+    const under = swim ? WATER : ladder ? LADDER : this.world.get(Math.floor(this.p.x), Math.floor(this.p.y - 0.05), Math.floor(this.p.z));
+    this.events.push(`step:${stepMaterial(under)}${this.sneaking ? ":soft" : ""}`);
+  }
+  private ambience(dt: number) {
+    this.ambientT -= dt;
+    if (this.ambientT > 0) return;
+    this.ambientT = 14 + (this.nextId % 7);
+    const px = Math.floor(this.p.x), pz = Math.floor(this.p.z);
+    if (this.world.inBounds(px, 0, pz) && this.p.y < this.world.surface(px, pz) - 4) this.events.push("ambient:cave");
+    else if (this.isNight) this.events.push("ambient:night");
+  }
   private detonateMobCharge(charge: MobCharge) {
+    const scale = MOB_SIZES[charge.size ?? "normal"];
     const hostile = charge.kind === "walker" || charge.kind === "runner" || charge.kind === "brute";
     const capacity = hostile ? 100 - this.zombies.length : 400 - this.animals.length;
     let spawned = 0;
@@ -784,8 +828,8 @@ export class Game {
       if (x < 1 || z < 1 || x >= this.world.w - 1 || z >= this.world.d - 1) continue;
       const y = this.world.surface(Math.floor(x), Math.floor(z));
       if (this.overlaps(x, y + 0.01, z, PW, PH) || [WATER, LAVA].includes(this.world.get(Math.floor(x), y - 1, Math.floor(z)))) continue;
-      if (charge.kind === "walker" || charge.kind === "runner" || charge.kind === "brute") this.zombies.push({ id: this.nextId++, x, y, z, vy: 0, hp: (60 + this.day * 10) * ZOMBIE_KINDS[charge.kind].hp, cd: 1, breakT: 0, ground: false, hurt: 0, yaw: angle, kind: charge.kind });
-      else this.animals.push({ id: this.nextId++, kind: charge.kind, x, y, z, vy: 0, ground: false, yaw: angle, hp: charge.kind === "deer" ? 30 : 50, turn: 3, hurt: 0 });
+      if (charge.kind === "walker" || charge.kind === "runner" || charge.kind === "brute") this.zombies.push({ id: this.nextId++, x, y, z, vy: 0, hp: (60 + this.day * 10) * ZOMBIE_KINDS[charge.kind].hp * scale, cd: 1, breakT: 0, ground: false, hurt: 0, yaw: angle, kind: charge.kind, scale });
+      else this.animals.push({ id: this.nextId++, kind: charge.kind, x, y, z, vy: 0, ground: false, yaw: angle, hp: (charge.kind === "deer" ? 30 : 50) * scale, turn: 3, hurt: 0, scale });
       spawned++;
     }
     this.toast(`Spawned ${spawned} ${charge.kind}${spawned === 1 ? "" : "s"}`);

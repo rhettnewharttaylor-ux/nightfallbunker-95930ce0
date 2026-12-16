@@ -137,7 +137,7 @@ export function Scene({ game, onReady, prefs, onFps }: { game: Game; onReady: ()
       const z = game.zombies[i];
       g.visible = !!z;
       if (z) {
-        g.position.set(z.x, z.y, z.z);
+        g.position.set(z.x, z.y, z.z); g.scale.setScalar(z.scale ?? 1);
         g.rotation.y = z.yaw;
         const s = (z.kind === "brute" ? 1.35 : z.kind === "runner" ? 0.9 : 1) + (z.hurt > 0 ? 0.08 : 0);
         const tint = z.kind === "brute" ? "#7a5a3c" : z.kind === "runner" ? "#8a9b5a" : "#5f8a4a";
@@ -189,7 +189,7 @@ export function Scene({ game, onReady, prefs, onFps }: { game: Game; onReady: ()
         </group>
       ))}
       {game.animals.map((a) => (
-        <group key={a.id} position={[a.x, a.y, a.z]} rotation={[0, a.yaw, 0]}>
+        <group key={a.id} position={[a.x, a.y, a.z]} rotation={[0, a.yaw, 0]} scale={a.scale ?? 1}>
           <mesh position={[0, 0.65, 0]}><boxGeometry args={a.kind === "deer" ? [0.45, 0.45, 0.95] : [0.6, 0.5, 0.85]} /><meshLambertMaterial color={a.hurt > 0 ? "#d4553a" : a.kind === "deer" ? "#9a6b3f" : "#5a4636"} /></mesh>
           <mesh position={[0, a.kind === "deer" ? 1.05 : 0.75, 0.55]}><boxGeometry args={[0.32, 0.32, 0.36]} /><meshLambertMaterial color={a.kind === "deer" ? "#a87a4c" : "#6b5444"} /></mesh>
           {a.kind === "deer" && <mesh position={[0, 1.32, 0.5]}><boxGeometry args={[0.5, 0.18, 0.05]} /><meshLambertMaterial color="#e5d6b4" /></mesh>}

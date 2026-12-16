@@ -6,6 +6,7 @@ import { H, MAP_SIZES, BLOCKS, AIR, RETIRED_ENERGY_BLOCKS } from "./world";
 const number = z.number().finite();
 const count = number.int().nonnegative().max(1e9);
 const position = { x: number, y: number, z: number };
+const mobSize = z.enum(["mini", "normal", "giant", "colossal"]);
 const bunker = z.object({ ...position, entrance: z.tuple([number, number, number]), hidden: z.boolean(), variant: z.enum(["entry", "store", "deep"]).optional(), vents: z.boolean().optional() });
 export const snapshotSchema = z.object({
   version: z.literal(1), seed: number.int().nonnegative().max(0xffffffff), size: z.enum(["small", "medium", "large", "huge", "colossal"]),
@@ -24,8 +25,8 @@ export const snapshotSchema = z.object({
       used.add(replacement); return replacement;
     });
   }),
-  zombies: z.array(z.object({ ...position, id: count, vy: number, hp: number, cd: number, breakT: number, ground: z.boolean(), hurt: number, yaw: number, kind: z.enum(["walker", "runner", "brute"]).optional() })).max(200),
-  animals: z.array(z.object({ ...position, id: count, kind: z.enum(["deer", "boar"]), vy: number, ground: z.boolean(), yaw: number, hp: number, turn: number, hurt: number })).max(400).default([]),
+  zombies: z.array(z.object({ ...position, id: count, vy: number, hp: number, cd: number, breakT: number, ground: z.boolean(), hurt: number, yaw: number, kind: z.enum(["walker", "runner", "brute"]).optional(), scale: number.min(0.25).max(4).optional() })).max(200),
+  animals: z.array(z.object({ ...position, id: count, kind: z.enum(["deer", "boar"]), vy: number, ground: z.boolean(), yaw: number, hp: number, turn: number, hurt: number, scale: number.min(0.25).max(4).optional() })).max(400).default([]),
   fish: z.array(z.object({ ...position, id: count, yaw: number, turn: number })).max(64).optional(),
   waterFlow: z.array(z.tuple([count.max(256 * 256 * H - 1), count.min(1).max(7)])).max(256 * 256 * H).default([]),
   keypadDoors: z.array(z.tuple([z.string().regex(/^\d+,\d+,\d+$/), z.object({ pin: z.string().regex(/^\d{4}$/), open: z.boolean() })])).max(10000).default([]),
@@ -39,8 +40,8 @@ export const snapshotSchema = z.object({
   extendedSandbox: z.boolean().default(false),
   flight: z.boolean().default(false), invisible: z.boolean().default(false), alwaysDay: z.boolean().default(false),
   radar: z.boolean().default(false), mini: z.boolean().default(false), mirror: z.boolean().default(false),
-  mobLoadout: z.object({ kind: z.enum(["walker", "runner", "brute", "deer", "boar"]), count: count.min(1).max(25) }).default({ kind: "walker", count: 5 }),
-  mobCharges: z.array(z.object({ ...position, fuse: number.min(0).max(3), kind: z.enum(["walker", "runner", "brute", "deer", "boar"]), count: count.min(1).max(25) })).max(8).default([]),
+  mobLoadout: z.object({ kind: z.enum(["walker", "runner", "brute", "deer", "boar"]), count: count.min(1).max(25), size: mobSize.optional() }).default({ kind: "walker", count: 5 }),
+  mobCharges: z.array(z.object({ ...position, fuse: number.min(0).max(3), kind: z.enum(["walker", "runner", "brute", "deer", "boar"]), count: count.min(1).max(25), size: mobSize.optional() })).max(8).default([]),
   decoys: z.array(z.object({ ...position, id: count, yaw: number, life: number.min(0).max(30) })).max(8).default([]),
   bombs: z.array(z.object({ ...position, fuse: number.min(0).max(3) })).max(1000),
 }).superRefine((s, ctx) => {

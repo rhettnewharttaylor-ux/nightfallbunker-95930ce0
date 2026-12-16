@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BunkerMap } from "./BunkerMap";
-import { itemName, type Game, type MobKind } from "@/game/sim";
+import { itemName, MOB_SIZES, type Game, type MobKind, type MobSize } from "@/game/sim";
 
 /** Only rendered after the secondary local code has been entered. */
 export function SandboxTools({ game }: { game: Game }) {
   const [kind, setKind] = useState<MobKind>(game.mobLoadout.kind);
   const [count, setCount] = useState(game.mobLoadout.count);
+  const [size, setSize] = useState<MobSize>(game.mobLoadout.size ?? "normal");
   const [error, setError] = useState("");
   if (!game.extendedSandbox) return null;
   const target = game.target;
@@ -21,7 +22,8 @@ export function SandboxTools({ game }: { game: Game }) {
         <label>Mob<select aria-label="Mob type" value={kind} onChange={(e) => setKind(e.target.value as MobKind)} className="mt-1 h-10 w-full bg-hud-track px-2">{(["walker", "runner", "brute", "deer", "boar"] as const).map((mob) => <option key={mob} value={mob}>{mob}</option>)}</select></label>
         <label>Count<input aria-label="Mob count" type="number" min={1} max={25} value={count} onChange={(e) => setCount(Number(e.target.value))} className="mt-1 h-10 w-full bg-hud-track px-2" /></label>
       </div>
-      <Button size="sm" onClick={() => setError(game.giveMobCharge(kind, count) ? "" : "Choose a whole number from 1 to 25")}>Equip charge</Button>
+      <label className="block">Size<select aria-label="Mob size" value={size} onChange={(e) => setSize(e.target.value as MobSize)} className="mt-1 h-10 w-full bg-hud-track px-2">{(Object.keys(MOB_SIZES) as MobSize[]).map((s) => <option key={s} value={s}>{s} ({MOB_SIZES[s]}×)</option>)}</select></label>
+      <Button size="sm" onClick={() => setError(game.giveMobCharge(kind, count, size) ? "" : "Choose a whole number from 1 to 25")}>Equip charge</Button>
       {error && <p role="alert" className="text-destructive">{error}</p>}
     </fieldset>
     <div className="flex flex-wrap gap-2">
