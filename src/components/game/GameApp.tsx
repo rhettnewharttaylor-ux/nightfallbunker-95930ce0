@@ -9,6 +9,7 @@ import { GameChat } from "./GameChat";
 import { SandboxTools } from "./SandboxTools";
 import { CodeBlocks } from "./CodeBlocks";
 import { DeviceControls } from "./DeviceControls";
+import { WorldBackupControls } from "./WorldBackupControls";
 import { nextCameraView } from "@/game/camera";
 import { Multiplayer } from "./Multiplayer";
 import { useWorldManager } from "./useWorldManager";
@@ -314,6 +315,9 @@ export default function GameApp() {
               <Button className="btn-ghost w-full" onClick={() => { if (game.sleep()) { setSleepError(""); resume(); } else setSleepError(game.toasts.at(-1)?.text ?? "Cannot sleep yet"); }}>Sleep until dawn</Button>
               {sleepError && <p role="status" className="text-sm text-primary">{sleepError}</p>}
               <Button className="btn-ghost w-full" onClick={openAccount}>Your worlds</Button>
+              <WorldBackupControls game={game} name={manager.name} onRestored={(restoredName) => {
+                manager.newWorld(); manager.setName(restoredName); game.paused = true; setMenuView("main"); setMenu(true);
+              }} />
               <Button className="btn-ghost w-full" disabled={manager.pending} onClick={() => void quit()}>{user ? "Save & quit to title" : "Quit to title"}</Button>
             </div>}
             {menuView === "help" && <ol className="mt-4 list-decimal space-y-2 pl-5 text-left text-sm text-hud-ink/90">

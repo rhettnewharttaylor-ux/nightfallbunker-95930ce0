@@ -140,11 +140,13 @@ export class World {
     this.version++; this.structureVersion++;
     for (let x = 0; x < this.w; x += TERRAIN_CHUNK) for (let z = 0; z < this.d; z += TERRAIN_CHUNK) this.chunkVersions.set(`${x / TERRAIN_CHUNK},${z / TERRAIN_CHUNK}`, this.version);
   }
-  doorChanged(x: number, _y: number, z: number) {
+  doorChanged(x: number, y: number, z: number) {
     this.version++;
     for (const [dx,dz] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]] as const) {
       this.chunkVersions.set(`${Math.floor((x+dx)/TERRAIN_CHUNK)},${Math.floor((z+dz)/TERRAIN_CHUNK)}`, this.version);
     }
+    // A keypad toggle changes metadata rather than terrain, so explicitly queue it for multiplayer.
+    this.onEdit?.(x, y, z, this.get(x, y, z));
   }
   /** Resume only exposed water after loading; never scan the whole map every frame. */
   resumeWater() {

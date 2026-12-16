@@ -2,6 +2,12 @@ import { z } from "zod";
 import type { Game } from "./sim";
 import { snapshotSchema } from "./saves";
 import { clearShot } from "./defense";
+import { KEYPAD_DOOR } from "./world";
+
+const keypadDoorListSchema = z.array(z.tuple([
+  z.string().regex(/^\d+,\d+,\d+$/),
+  z.object({ pin: z.string().regex(/^\d{4}$/), open: z.boolean() }),
+])).max(10000);
 
 const finite = z.number().finite();
 export const playerStateSchema = z.object({
@@ -47,6 +53,27 @@ export function sharedState(game: Game): SharedState {
     keypadDoors: [...game.world.keypadDoors], alwaysDay: game.alwaysDay,
   });
 }
+export function applyKeypadDoors(game: Game, input: unknown) {
+  const parsed = keypadDoorListSchema.safeParse(input);
+  if (!parsed.success) return false;
+  const next = new Map<string, { pin: string; open: boolean }>();
+  for (const [key, door] of parsed.data) {
+    const [x, y, z] = key.split(",").map(Number);
+    if (x === undefined || y === undefined || z === undefined || game.world.get(x, y, z) !== KEYPAD_DOOR) continue;
+    next.set(key, door);
+  }
+  const previous = game.world.keypadDoors;
+  const changed = new Set([...previous.keys(), ...next.keys()]);
+  game.world.keypadDoors = next;
+  for (const key of changed) {
+    const before = previous.get(key), after = next.get(key);
+    if (before?.pin === after?.pin && before?.open === after?.open) continue;
+    const [x, y, z] = key.split(",").map(Number);
+    if (x !== undefined && y !== undefined && z !== undefined) game.world.doorChanged(x, y, z);
+  }
+  return true;
+}
+
 export function applySharedState(game: Game, input: unknown) {
   const state = sharedStateSchema.safeParse(input); if (!state.success) return false;
   const { keypadDoors, dayLen, ...values } = state.data;

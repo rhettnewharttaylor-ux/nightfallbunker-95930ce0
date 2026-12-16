@@ -6,11 +6,11 @@
 - [ ] Import existing player and world records when CSV or JSON exports are supplied.
 - [ ] Review the pasted world-save/account data and confirm its missing fields and format before importing it.
 - [x] Walk the user through exporting profiles and worlds from the original project.
-- [ ] Resolve the independent review findings for large-world saves, shared keypad unlocks, and active-world deletion.
+- [x] Resolve the independent review findings for large-world saves, shared keypad unlocks, and active-world deletion.
 
 ## Uploaded follow-up list
 
-- [ ] Fix save failures with automatic recovery and add one-click JSON world export/restore.
+- [x] Fix save failures with automatic recovery and add one-click JSON world export/restore.
 - [ ] Add stealth code entry and confetti for the `nightfall` code.
 - [ ] Add Haunted Mode.
 - [ ] Add remote player controls.

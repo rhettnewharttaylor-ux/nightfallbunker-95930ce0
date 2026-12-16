@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Game data
+
+- World JSON backups go through `src/game/backup.ts` and the shared snapshot schema, so every saved field round-trips through the same validation as cloud saves.
+- Keypad metadata changes go through `applyKeypadDoors` and `World.doorChanged`, keeping multiplayer lock state and terrain rendering synchronized.

@@ -5,9 +5,9 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Game } from "@/game/sim";
 import { z } from "zod";
-import { BLOCKS, MAP_SIZES, H, KEYPAD_DOOR } from "@/game/world";
+import { BLOCKS, MAP_SIZES, H } from "@/game/world";
 import { snapshotGame } from "@/game/saves";
-import { actionSchema, applySharedAttack, applySharedState, coordinator, playerStateSchema, sharedState, terrainSchema, type SharedPlayer } from "@/game/multiplayer";
+import { actionSchema, applyKeypadDoors, applySharedAttack, applySharedState, coordinator, playerStateSchema, sharedState, terrainSchema, type SharedPlayer } from "@/game/multiplayer";
 
 type NetState = SharedPlayer;
 type Edit = [number, number, number, number];
@@ -55,17 +55,7 @@ export function Multiplayer({ game, worldId, ownerId, playerId, name, onRoster }
         applying.current = true;
         try {
           for (const [x, y, z, b] of list) if (game.world.inBounds(x, y, z)) game.world.set(x, y, z, b);
-          const doors = sharedState(game).keypadDoors;
-          if (Array.isArray(payload.doors)) for (const raw of payload.doors) {
-            const parsed = sharedState(game); parsed.keypadDoors = [raw];
-            const valid = terrainSchema.safeParse({}); // Door metadata is validated below without changing terrain.
-            void valid;
-            if (!Array.isArray(raw) || typeof raw[0] !== "string" || !/^\d+,\d+,\d+$/.test(raw[0]) || !raw[1] || typeof raw[1].pin !== "string" || !/^\d{4}$/.test(raw[1].pin)) continue;
-            const [x,y,z] = raw[0].split(",").map(Number);
-            if (x === undefined || y === undefined || z === undefined || game.world.get(x,y,z) !== KEYPAD_DOOR) continue;
-            if (!game.world.keypadDoors.has(raw[0])) game.world.keypadDoors.set(raw[0], { pin: raw[1].pin, open: false });
-          }
-          void doors;
+          if (payload.doors !== undefined) applyKeypadDoors(game, payload.doors);
         } finally { applying.current = false; }
         if (host.current === playerId && payload.id !== playerId) outbox.current.push(...list);
       })
