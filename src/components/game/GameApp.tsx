@@ -10,7 +10,9 @@ import { SandboxTools } from "./SandboxTools";
 import { CodeBlocks } from "./CodeBlocks";
 import { DeviceControls } from "./DeviceControls";
 import { WorldBackupControls } from "./WorldBackupControls";
+import { SecretCodeCelebration } from "./SecretCodeCelebration";
 import { nextCameraView } from "@/game/camera";
+import { isCelebrationCode } from "@/game/secret-code";
 import { Multiplayer } from "./Multiplayer";
 import { useWorldManager } from "./useWorldManager";
 import { Preferences } from "./GamePreferences";
@@ -53,6 +55,8 @@ export default function GameApp() {
   const [menu, setMenu] = useState(false);
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState("");
+  const [codeNotice, setCodeNotice] = useState("");
+  const [celebration, setCelebration] = useState(0);
   const [sleepError, setSleepError] = useState("");
   const [menuView, setMenuView] = useState<"main" | "help" | "settings" | "map">("main");
   const [showLabel, setShowLabel] = useState(true);
@@ -63,6 +67,11 @@ export default function GameApp() {
   useEffect(() => { try { setPrefs(preferencesSchema.parse(JSON.parse(localStorage.getItem("nightfall-prefs") || "{}"))); } catch { /* keep defaults */ } }, []);
   useEffect(() => setAudioVolume(prefs.volume), [prefs.volume]);
   const changePrefs = (v: GamePreferences) => { setPrefs(v); localStorage.setItem("nightfall-prefs", JSON.stringify(v)); };
+  useEffect(() => {
+    if (!celebration) return;
+    const id = window.setTimeout(() => setCelebration(0), 6000);
+    return () => window.clearTimeout(id);
+  }, [celebration]);
 
   useEffect(() => {
     setTouch(window.matchMedia("(pointer: coarse)").matches);
@@ -182,7 +191,7 @@ export default function GameApp() {
   const startGame = () => {
     manager.newWorld(); setInventory(false); setAccount(false);
     unlockAudio(); game.start(settingsRef.current.seed || undefined, settingsRef.current); setCrafting(false); setMenu(false);
-    game.paused = false; setCode(""); setCodeError(""); if (!touch) lock();
+    game.paused = false; setCode(""); setCodeError(""); setCodeNotice(""); setCelebration(0); if (!touch) lock();
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -335,10 +344,17 @@ export default function GameApp() {
               <div className="space-y-3 border-t border-hud-track pt-4">
               <fieldset><legend className="mb-2 font-display">Excavation</legend><div className="flex flex-wrap gap-2">{(["single", "tunnel", "room"] as const).map((mode) => <Button key={mode} variant="ghost" aria-pressed={game.digMode === mode} className={game.digMode === mode ? "bg-primary text-primary-foreground" : "bg-hud-track text-hud-ink"} onClick={() => { game.digMode = mode; }}>{mode === "single" ? "1 block" : mode === "room" ? "3×3 room" : "Walkable tunnel"}</Button>)}</div></fieldset>
               <fieldset><legend className="mb-2 font-display">Construction</legend><div className="flex flex-wrap gap-2">{(["single", "wall", "floor"] as const).map((mode) => <Button key={mode} variant="ghost" aria-pressed={game.buildMode === mode} className={game.buildMode === mode ? "bg-primary text-primary-foreground" : "bg-hud-track text-hud-ink"} onClick={() => { game.buildMode = mode; }}>{mode === "single" ? "1 block" : mode === "wall" ? "3×3 wall" : "3×3 floor"}</Button>)}</div></fieldset>
-              <h3 className="font-display">Codes</h3>
-              <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (!game.unlockSandbox(code)) setCodeError("Incorrect code"); else { setCodeError(""); setCode(""); } }}>
-                <input aria-label="Code" type="password" className="min-w-0 flex-1 bg-hud-track px-2 py-2 text-hud-ink" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
-                <Button type="submit">Unlock</Button>{codeError && <p className="w-full text-destructive" role="alert">{codeError}</p>}
+              <h3 className="font-display">Secret code</h3>
+              <form className="flex flex-wrap gap-2" onSubmit={(e) => {
+                e.preventDefault();
+                setCodeError(""); setCodeNotice("");
+                if (isCelebrationCode(code)) { setCelebration((n) => n + 1); setCodeNotice("Secret code accepted!"); setCode(""); return; }
+                if (!game.unlockSandbox(code.trim())) setCodeError("Incorrect code");
+                else { setCode(""); setCodeNotice("Code accepted."); }
+              }}>
+                <input aria-label="Secret code" type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} className="min-w-0 flex-1 bg-hud-track px-2 py-2 text-hud-ink" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+                <Button type="submit">Submit</Button>{codeError && <p className="w-full text-destructive" role="alert">{codeError}</p>}
+                {codeNotice && <p className="w-full text-primary" role="status">{codeNotice}</p>}
               </form>
               {game.sandbox && <div className="space-y-3">
                 {(["infinite", "invincible", "instantDig"] as const).map((cheat) => <label key={cheat} className="flex items-center justify-between gap-3"><span>{cheat === "infinite" ? "Infinite supplies + tools" : cheat === "invincible" ? "Invincible" : "Instant excavation"}</span><input type="checkbox" checked={game[cheat]} onChange={(e) => game.setCheat(cheat, e.target.checked)} /></label>)}
@@ -447,6 +463,7 @@ export default function GameApp() {
       )}
       {inventory && <Inventory game={game} close={closeInventory} />}
       {account && <AccountWorlds game={game} manager={manager} close={closeAccount} onOpened={() => { setAccount(false); setInventory(false); setMenu(false); setCrafting(false); game.paused = false; if (!touch) lock(); }} />}
+      {celebration > 0 && <SecretCodeCelebration key={celebration} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { Game } from "@/game/sim";
 
-/** Top-down map: normal bunkers always; hidden/rare ones only once code 3141 is unlocked. */
+/** Top-down map: normal bunkers always; hidden/rare ones appear after the secret map unlock. */
 export function BunkerMap({ game }: { game: Game }) {
   const { w, d, bunkers } = game.world;
   const shown = bunkers.filter((b) => !b.hidden || game.sandbox);
@@ -20,7 +20,7 @@ export function BunkerMap({ game }: { game: Game }) {
         <line x1={game.p.x} y1={game.p.z} x2={game.p.x - Math.sin(game.p.yaw) * w / 20} y2={game.p.z - Math.cos(game.p.yaw) * w / 20} className="stroke-hud-ink" strokeWidth={Math.max(0.6, w / 150)} />
       </svg>
       <p>Dot = you. <span className="text-primary">Bunkers</span>{game.sandbox && <> · <span className="text-destructive">rare hidden bunkers</span></>}</p>
-      {hiddenLeft > 0 && <p>{hiddenLeft} hidden bunker{hiddenLeft > 1 ? "s" : ""} not shown — enter code 3141 in Settings → Codes to reveal them.</p>}
+      {hiddenLeft > 0 && <p>{hiddenLeft} hidden bunker{hiddenLeft > 1 ? "s" : ""} not shown — a secret code can reveal them.</p>}
     </div>
   );
 }

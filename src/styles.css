@@ -181,6 +181,23 @@
   0%, 60% { opacity: 1; }
   100% { opacity: 0; }
 }
+.nightfall-confetti-piece {
+  position: absolute;
+  top: -1rem;
+  width: 0.55rem;
+  height: 0.9rem;
+  animation-name: nightfall-confetti-fall;
+  animation-timing-function: cubic-bezier(0.15, 0.6, 0.35, 1);
+  animation-fill-mode: forwards;
+}
+
+@keyframes nightfall-confetti-fall {
+  0% { opacity: 0; transform: translate3d(0, -5vh, 0) rotate(0deg); }
+  10% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--confetti-drift), 110vh, 0) rotate(var(--confetti-spin)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .item-label-fade { animation-timing-function: steps(1, end); }
+  .nightfall-confetti-piece { display: none; }
 }

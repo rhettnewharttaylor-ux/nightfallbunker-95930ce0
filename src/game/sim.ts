@@ -420,7 +420,7 @@ export class Game {
     const item = this.hotbar[this.selected];
     if (item === undefined) return;
     if ([BARRIER, KEYPAD_DOOR].includes(item) && !this.sandbox) return;
-    if (item === KEYPAD_DOOR && !/^\d{4}$/.test(this.keypadPin)) { this.toast("Set a four-digit door PIN in Codes first"); return; }
+    if (item === KEYPAD_DOOR && !/^\d{4}$/.test(this.keypadPin)) { this.toast("Set a four-digit door PIN in Settings first"); return; }
     if (this.count(item) < 1) { this.toast(`Out of ${itemName(item)}`); return; }
     if (item === WATER_VACUUM) { this.suckWater(); return; }
     if (!this.target) return;
