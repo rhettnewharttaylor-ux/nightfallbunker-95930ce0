@@ -1,3 +1,4 @@
+import { DECORATIONS, FLOWERS, TABLE, END_TABLE, CHAIR, SOFA, TV, NIGHTSTAND, POOL_CHAIR, POPPY, DANDELION, BLUE_ORCHID, FLOWERPOT, POTTED_POPPY, POTTED_DANDELION, POTTED_ORCHID } from "./furniture";
 // Voxel world: pure data, generation, meshing, raycasting. No React/three imports.
 export let W = 64, D = 64;
 export const H = 56;
@@ -24,10 +25,11 @@ export const BARRIER = 35, KEYPAD_DOOR = 36, SPONGE = 37, SIGN = 40;
 /** Reserved IDs from removed energy items; accepted only when migrating old saves. */
 export const RETIRED_ENERGY_BLOCKS = new Set([38, 39]);
 /** Blocks you can walk through. */
-export const PASSABLE = new Set([AIR, WATER, LAVA, SPIKES, LADDER, SHRUB, SHOCK_FENCE, BED, TORCH]);
+export const PASSABLE = new Set([AIR, WATER, LAVA, SPIKES, LADDER, SHRUB, SHOCK_FENCE, BED, TORCH, ...DECORATIONS]);
 /** Blocks the crosshair passes through. */
 export const FLUID = new Set([WATER, LAVA]);
 
+export const SHAPED_BLOCKS = new Set([TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, IRON_BARS, TORCH, ...DECORATIONS]);
 export const BLOCKS: Record<number, { name: string; color: [number, number, number]; hardness: number; hp: number }> = {
   [GRASS]: { name: "Grass", color: [0.42, 0.62, 0.28], hardness: 0.5, hp: 1.5 },
   [DIRT]: { name: "Dirt", color: [0.52, 0.37, 0.24], hardness: 0.5, hp: 1.5 },
@@ -66,6 +68,20 @@ export const BLOCKS: Record<number, { name: string; color: [number, number, numb
   [BARRIER]: { name: "Barrier", color: [0.94, 0.18, 0.15], hardness: Infinity, hp: Infinity },
   [KEYPAD_DOOR]: { name: "Keypad door", color: [0.32, 0.63, 0.58], hardness: 5, hp: Infinity },
   [SIGN]: { name: "Sign", color: [0.74, 0.56, 0.33], hardness: 0.4, hp: 2 },
+  [TABLE]: { name: "Table", color: [0.65, 0.48, 0.3], hardness: 0.8, hp: 3 },
+  [END_TABLE]: { name: "End table", color: [0.65, 0.48, 0.3], hardness: 0.8, hp: 3 },
+  [CHAIR]: { name: "Chair", color: [0.52, 0.43, 0.3], hardness: 0.8, hp: 3 },
+  [SOFA]: { name: "Sofa", color: [0.32, 0.46, 0.4], hardness: 0.8, hp: 3 },
+  [TV]: { name: "TV", color: [0.22, 0.3, 0.38], hardness: 0.8, hp: 3 },
+  [NIGHTSTAND]: { name: "Nightstand", color: [0.65, 0.48, 0.3], hardness: 0.8, hp: 3 },
+  [POOL_CHAIR]: { name: "Pool chair", color: [0.4, 0.55, 0.64], hardness: 0.8, hp: 3 },
+  [POPPY]: { name: "Poppy", color: [0.9, 0.3, 0.27], hardness: 0.2, hp: 3 },
+  [DANDELION]: { name: "Dandelion", color: [0.96, 0.83, 0.34], hardness: 0.2, hp: 3 },
+  [BLUE_ORCHID]: { name: "Blue orchid", color: [0.45, 0.62, 0.87], hardness: 0.2, hp: 3 },
+  [FLOWERPOT]: { name: "Flowerpot", color: [0.71, 0.39, 0.27], hardness: 0.8, hp: 3 },
+  [POTTED_POPPY]: { name: "Potted poppy", color: [0.9, 0.3, 0.27], hardness: 0.8, hp: 3 },
+  [POTTED_DANDELION]: { name: "Potted dandelion", color: [0.96, 0.83, 0.34], hardness: 0.8, hp: 3 },
+  [POTTED_ORCHID]: { name: "Potted blue orchid", color: [0.45, 0.62, 0.87], hardness: 0.8, hp: 3 },
   [SPONGE]: { name: "Sponge", color: [0.94, 0.82, 0.27], hardness: 0.5, hp: 3 },
 };
 
@@ -233,7 +249,7 @@ export class World {
     return !PASSABLE.has(b);
   }
   surface(x: number, z: number) {
-    for (let y = H - 1; y >= 0; y--) { const b = this.get(x, y, z); if (b !== AIR && b !== LEAVES && b !== WATER) return y + 1; }
+    for (let y = H - 1; y >= 0; y--) { const b = this.get(x, y, z); if (b !== AIR && b !== LEAVES && b !== WATER && !DECORATIONS.includes(b)) return y + 1; }
     return 1;
   }
   generate(seed: number) {
@@ -267,6 +283,13 @@ export class World {
         const bank = Math.max(0, (distance / radius - 0.65) / 0.35);
         const bed = distance <= radius ? Math.min(SEA - 2, SEA - 1 - depth + Math.floor(Math.min(1, bank) * (depth - 1))) : SEA + Math.floor(distance - radius);
         for (let y = Math.max(1, bed - 1); y < H; y++) this.data[this.idx(x, y, z)] = y <= bed ? SAND : y < SEA ? WATER : AIR;
+      }
+    }
+    // Small patches of collectible flowers on grassy riverbanks and meadows.
+    for (let z = 2; z < D - 2; z++) for (let x = 2; x < W - 2; x++) {
+      const y = this.surface(x, z);
+      if (this.get(x, y - 1, z) === GRASS && this.get(x, y, z) === AIR && hash(x, z, seed + 521) < .025) {
+        this.data[this.idx(x, y, z)] = FLOWERS[Math.floor(hash(x, z, seed + 522) * FLOWERS.length)] ?? POPPY;
       }
     }
     // lava pools on the surface
@@ -388,12 +411,12 @@ export function buildMesh(w: World, layer: "solid" | "water" | "glass" | "barrie
       const baseY = w.get(x,y-1,z) === KEYPAD_DOOR ? y-1 : y;
       if (w.keypadDoors.get(`${x},${baseY},${z}`)?.open) continue;
     }
-    if ([TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, IRON_BARS, TORCH].includes(b)) continue;
+    if (SHAPED_BLOCKS.has(b)) continue;
     const base = block.color;
     const tint = b === LAMP || b === LAVA ? 1.15 : 0.9 + hash(x * 3 + y, z * 5 - y, 99) * 0.2;
     for (const f of FACES) {
       const nb = w.get(x + f.n[0], y + f.n[1], z + f.n[2]);
-      if (nb !== AIR && nb !== BARRIER && !(nb === GLASS && b !== GLASS) && !(nb === LEAVES && b !== LEAVES) && !(FLUID.has(nb) && nb !== b) && !(nb === SPIKES && b !== SPIKES) && !(nb === LADDER && b !== LADDER) && !(nb === SHRUB && b !== SHRUB) && ![TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, IRON_BARS, TORCH].includes(nb)) continue;
+      if (nb !== AIR && nb !== BARRIER && !(nb === GLASS && b !== GLASS) && !(nb === LEAVES && b !== LEAVES) && !(FLUID.has(nb) && nb !== b) && !(nb === SPIKES && b !== SPIKES) && !(nb === LADDER && b !== LADDER) && !(nb === SHRUB && b !== SHRUB) && !SHAPED_BLOCKS.has(nb)) continue;
       if (f.n[1] === -1 && y === 0) continue;
       const i0 = pos.length / 3;
       let s = f.shade * tint;
@@ -427,7 +450,7 @@ export function raycast(w: World, o: [number, number, number], d: [number, numbe
   let t = 0;
   while (t <= max) {
     // Water around the player's eyes has no hit face: target the next cell instead.
-    if (!PASSABLE.has(w.get(x, y, z)) || (includeFluids && t > 0 && FLUID.has(w.get(x, y, z))) || w.get(x, y, z) === SPIKES || w.get(x, y, z) === LADDER || w.get(x, y, z) === SHRUB || w.get(x, y, z) === BED || w.get(x, y, z) === SHOCK_FENCE || w.get(x, y, z) === TORCH) return { x, y, z, n, dist: t };
+    if (!PASSABLE.has(w.get(x, y, z)) || (includeFluids && t > 0 && FLUID.has(w.get(x, y, z))) || w.get(x, y, z) === SPIKES || w.get(x, y, z) === LADDER || w.get(x, y, z) === SHRUB || w.get(x, y, z) === BED || w.get(x, y, z) === SHOCK_FENCE || w.get(x, y, z) === TORCH || DECORATIONS.includes(w.get(x, y, z))) return { x, y, z, n, dist: t };
     if (tx < ty && tx < tz) { x += sx; t = tx; tx += tdx; n = [-sx, 0, 0]; }
     else if (ty < tz) { y += sy; t = ty; ty += tdy; n = [0, -sy, 0]; }
     else { z += sz; t = tz; tz += tdz; n = [0, 0, -sz]; }

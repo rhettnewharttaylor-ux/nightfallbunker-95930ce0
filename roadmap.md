@@ -35,3 +35,8 @@
 - [ ] Add waypoints, signs, and world export/import. Local pin/sign controls and save round-trip are added and unit-tested; map markers, readable in-world signs, multiplayer sync, and browser verification remain.
 - [ ] Add dynamic audio and footsteps.
 - [ ] Polish multiplayer chat.
+
+## Furniture and flowers
+- [x] Add shaped tables, end tables, chairs, sofas, TVs, nightstands and pool chairs.
+- [x] Add flowers, flowerpots and planting flowers inside pots, with save/restore support.
+- [x] Test placement, planting, persistence and visible furniture in the game.

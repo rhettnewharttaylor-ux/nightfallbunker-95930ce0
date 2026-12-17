@@ -1,3 +1,4 @@
+import { DECORATIONS, FURNITURE, FLOWERS, POTS, FLOWERPOT, pottedFlower } from "./furniture";
 // Game rules and simulation. Plain TypeScript; the scene only draws this state.
 import type { z } from "zod";
 import type { waypointSchema } from "./navigation";
@@ -13,13 +14,15 @@ const AIR_MAX = 10, PLACE_REPEAT = 0.25, SAFE_FALL_SPEED = 13, FALL_DMG = 7, DRO
 const PW = 0.3, PH = 1.75, EYE = 1.6;
 
 export const BANDAGE = 100, PICKAXE = 101, SWORD = 102, BOMB = 103, MOB_BOMB = 104, WATER_VACUUM = 105;
-export const HOTBAR = [DIRT, PLANKS, STONE, BRICK, STEEL, LOG, DOOR, SPIKES, LAMP, LADDER, VENT, BLAST_DOOR, CONCRETE, BOMB, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, WATER, LAVA, SAND, GLASS, STONE_BRICKS, IRON_BARS, TORCH, MOB_BOMB, WATER_VACUUM, BARRIER, KEYPAD_DOOR, SPONGE, SIGN];
+export const HOTBAR = [DIRT, PLANKS, STONE, BRICK, STEEL, LOG, DOOR, SPIKES, LAMP, LADDER, VENT, BLAST_DOOR, CONCRETE, BOMB, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, WATER, LAVA, SAND, GLASS, STONE_BRICKS, IRON_BARS, TORCH, MOB_BOMB, WATER_VACUUM, BARRIER, KEYPAD_DOOR, SPONGE, SIGN, ...DECORATIONS];
 export const HOTBAR_SLOTS = 10;
 export const ITEM_NAMES: Record<number, string> = { [BANDAGE]: "Bandage", [PICKAXE]: "Pickaxe", [SWORD]: "Sword", [LEAVES]: "Fiber", [BOMB]: "Clearing bomb", [MOB_BOMB]: "Mob charge", [WATER_VACUUM]: "Water vacuum" };
 export const itemName = (i: number) => ITEM_NAMES[i] ?? BLOCKS[i]?.name ?? "?";
 
 export type Recipe = { id: string; label: string; out: number; qty: number; cost: [number, number][]; tool?: boolean; hint: string };
 export const RECIPES: Recipe[] = [
+  ...FURNITURE.map((out): Recipe => ({ id: `furniture-${out}`, label: itemName(out), out, qty: 1, cost: [[PLANKS, 4], [LEAVES, 2]], hint: "Shaped furniture for your bunker. Place adjoining pieces to furnish a room." })),
+  { id: "flowerpot", label: "Flowerpot", out: FLOWERPOT, qty: 1, cost: [[BRICK, 3]], hint: "Place it, then aim at it and place a flower to plant it." },
   { id: "water-vacuum", label: "Water vacuum", out: WATER_VACUUM, qty: 1, cost: [[STEEL, 2], [ORE, 3]], hint: "Reusable water-removal tool." },
   { id: "planks", label: "Planks ×4", out: PLANKS, qty: 4, cost: [[LOG, 1]], hint: "Cheap walls. Zombies chew through fast." },
   { id: "brick", label: "Brick ×1", out: BRICK, qty: 1, cost: [[STONE, 2]], hint: "Solid bunker wall." },
@@ -441,6 +444,11 @@ export class Game {
     if (this.count(item) < 1) { this.toast(`Out of ${itemName(item)}`); return; }
     if (item === WATER_VACUUM) { this.suckWater(); return; }
     if (!this.target) return;
+    const planted = pottedFlower(item);
+    if (planted !== undefined && this.world.get(this.target.x, this.target.y, this.target.z) === FLOWERPOT) {
+      this.world.set(this.target.x, this.target.y, this.target.z, planted);
+      this.add(item, -1); this.events.push("place"); return;
+    }
     const placementTarget = [WATER, LAVA].includes(this.world.get(this.target.x, this.target.y, this.target.z))
       ? raycast(this.world, this.eye(), this.look(), REACH) ?? this.target
       : this.target;
@@ -467,7 +475,7 @@ export class Game {
     if (item === LADDER && !([[1,0],[-1,0],[0,1],[0,-1]] as const).some(([ox, oz]) => this.world.solid(bx + ox, by, bz + oz, false))) { this.toast("Ladders must be placed against a wall"); return; }
     const cells: { x: number; y: number; z: number }[] = [];
     const door = item === BLAST_DOOR || item === KEYPAD_DOOR;
-    const wide = this.buildMode !== "single" && !door && item !== LADDER;
+    const wide = this.buildMode !== "single" && !door && item !== LADDER && !DECORATIONS.includes(item);
     for (let a = wide ? -1 : 0; a <= (wide ? 1 : 0); a++) for (let b = 0; b < (wide ? 3 : door ? 2 : 1); b++) {
       if (wide && this.buildMode === "floor") cells.push({ x: bx + a, y: by, z: bz + b - 1 });
       else cells.push({ x: bx + (Math.abs(n[2]) >= Math.abs(n[0]) ? a : 0), y: by + b, z: bz + (Math.abs(n[2]) < Math.abs(n[0]) ? a : 0) });
@@ -477,6 +485,9 @@ export class Game {
       if (!this.world.inBounds(cx, cy, cz) || ![AIR, WATER].includes(this.world.get(cx, cy, cz))) { this.toast("Not enough clear space"); return; }
       const overlapsCell = (q: { x: number; y: number; z: number }) => q.x + PW > cx && q.x - PW < cx + 1 && q.z + PW > cz && q.z - PW < cz + 1 && q.y + PH > cy && q.y < cy + 1;
       if (overlapsCell(this.p) || this.zombies.some(overlapsCell)) return;
+    }
+    if ([...FLOWERS, ...POTS].includes(item) && !this.world.solid(bx, by - 1, bz) && !FURNITURE.includes(this.world.get(bx, by - 1, bz))) {
+      this.toast("Flowers and pots need a surface underneath"); return;
     }
     for (const cell of cells) this.world.set(cell.x, cell.y, cell.z, item);
     if (item === KEYPAD_DOOR) this.world.keypadDoors.set(`${bx},${by},${bz}`, { pin: this.keypadPin, open: false });
@@ -530,10 +541,10 @@ export class Game {
     this.defenseParts = []; this.decorParts = [];
     for (let i = 0; i < this.world.data.length; i++) {
       const block = this.world.data[i];
-      if (block === undefined || ![TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, IRON_BARS, TORCH].includes(block)) continue;
+      if (block === undefined || ![TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, IRON_BARS, TORCH, ...DECORATIONS].includes(block)) continue;
       const x = i % this.world.w, z = Math.floor(i / this.world.w) % this.world.d, y = Math.floor(i / (this.world.w * this.world.d));
       const part = { x, y, z, block, key: `${x},${y},${z}` };
-      if (block === IRON_BARS || block === TORCH) this.decorParts.push(part);
+      if (block === IRON_BARS || block === TORCH || DECORATIONS.includes(block)) this.decorParts.push(part);
       else this.defenseParts.push(part);
     }
     const keys = new Set(this.defenseParts.filter((part) => part.block === TURRET).map((part) => part.key));

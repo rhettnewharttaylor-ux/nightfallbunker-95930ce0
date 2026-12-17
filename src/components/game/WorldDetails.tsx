@@ -1,3 +1,4 @@
+import { DECORATIONS, decorationShape, decorationOffset } from "@/game/furniture";
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -8,8 +9,11 @@ import { BLOCKS, IRON_BARS, TORCH, PLANKS, STEEL, DIRT, POWER_DOOR, LAMP } from 
 const color = (id: number) => new THREE.Color(...(BLOCKS[id]?.color ?? [0.5, 0.5, 0.5]));
 
 export function WorldDetails({ game }: { game: Game }) {
-  return <>{game.decorParts.map((part) => <group key={part.key} position={[part.x + 0.5, part.y, part.z + 0.5]}>
-    {part.block === IRON_BARS ? <>
+  return <>{game.decorParts.map((part) => <group key={part.key} position={[part.x + 0.5, part.y + decorationOffset(part.block, game.world.get(part.x, part.y - 1, part.z)), part.z + 0.5]}>
+    {DECORATIONS.includes(part.block) ? decorationShape(part.block).map((piece, i) => <mesh key={i} position={piece.position}>
+      <boxGeometry args={piece.size} />
+      {piece.glow ? <meshBasicMaterial color={piece.color} /> : <meshLambertMaterial color={piece.color} />}
+    </mesh>) : part.block === IRON_BARS ? <>
       {[-0.4, 0, 0.4].map((x) => <mesh key={x} position={[x, 0.5, 0]}><boxGeometry args={[0.075, 1, 0.08]} /><meshLambertMaterial color={color(IRON_BARS)} /></mesh>)}
       {[0.15, 0.85].map((y) => <mesh key={y} position={[0, y, 0]}><boxGeometry args={[1, 0.08, 0.08]} /><meshLambertMaterial color={color(IRON_BARS)} /></mesh>)}
     </> : <>
