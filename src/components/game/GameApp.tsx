@@ -342,9 +342,8 @@ export default function GameApp() {
             {menuView === "map" && <><BunkerMap game={game} /><NavigationTools game={game} /></>}
             {menuView === "settings" && <div className="mt-4 max-h-[60vh] space-y-3 overflow-y-auto text-left text-xs text-hud-ink/80">
               <fieldset className="space-y-2 rounded border border-hud-track p-3"><legend className="font-display">Haunted Mode</legend>
-                <label className="flex items-center gap-2"><input type="checkbox" checked={game.haunted} disabled={game.netRole === "follower"} onChange={e => { unlockAudio(); game.setHaunted(e.target.checked); }} />Haunted Mode</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={game.haunted} onChange={e => { unlockAudio(); game.setHaunted(e.target.checked); }} />Haunted Mode</label>
                 <p>Harmless apparitions, ghost whispers, eerie ruins and spooky sounds. Your buildings stay untouched.</p>
-                {game.netRole === "follower" && <p>The host controls Haunted Mode for this shared world.</p>}
                 <label className="flex items-center gap-2"><input type="checkbox" checked={game.hauntedFlicker} onChange={e => { game.hauntedFlicker = e.target.checked; }} />Gentle light flicker</label>
               </fieldset>
               <Preferences value={prefs} change={changePrefs} />
@@ -370,7 +369,6 @@ export default function GameApp() {
                 <p role="status" aria-label="Nearby mobs">Nearby (32 blocks): {game.mobCounts(true).hostiles} hostiles · {game.mobCounts(true).animals} animals · {game.mobCounts(true).fish} fish</p>
                 <SandboxTools game={game} />
                 <CodeBlocks game={game} />
-                {manager.online && <label className="flex items-center justify-between gap-3"><span>Share code tools with this group</span><input type="checkbox" checked={game.netSharedTools} onChange={(e) => { game.netSharedTools = e.target.checked; }} /></label>}
               </div>}
               </div>
             </div>}

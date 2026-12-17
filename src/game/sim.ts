@@ -87,6 +87,10 @@ export class Game {
   paused = false;
   netRole: "host" | "follower" | null = null;
   netPlayers: SharedPlayer[] = [];
+  netReady = false;
+  netRevision: number | null = null;
+  onNetSaved: ((revision: number) => void) | null = null;
+  playerProgress: import("./saves").WorldSnapshot["playerProgress"] = {};
   netSharedTools = false;
   netToolsAllowed: (() => boolean) | null = null;
   onNetAction: ((action: SharedAction) => void) | null = null;
@@ -139,7 +143,7 @@ export class Game {
   apparition: Apparition | null = null;
   ghostWhispers: GhostWhisper[] = [];
   setHaunted(on: boolean) {
-    if (this.netRole === "follower") return false;
+    if (this.netRole === "follower") { this.onNetAction?.({ type: "haunted", on }); return true; }
     this.haunted = on; this.hauntTimer = 8; this.hauntCount = 0;
     this.apparition = null; this.ghostWhispers = [];
     this.toast(on ? "Haunted Mode enabled — you are not alone" : "Haunted Mode disabled");
@@ -288,6 +292,7 @@ export class Game {
     const n = typeof seed === "number" ? seed : /^\d+$/.test(seed.trim()) ? Number(seed) : [...seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7) >>> 0;
     this.seed = n;
     this.world.generate(n);
+    this.playerProgress = {};
     this.haunted = !!opts.haunted; this.hauntedFlicker = true;
     this.hauntTimer = 8; this.hauntCount = 0; this.apparition = null; this.ghostWhispers = []; this.events = [];
     this.keypadPin = "";
@@ -636,7 +641,7 @@ export class Game {
     if (this.status === "title") return;
     const playerActive = this.status === "playing" && !this.paused;
     if (!playerActive && this.netRole !== "host") return;
-    if (playerActive) stepHaunting(this, dt);
+    if (this.netRole !== "follower" && (playerActive || this.netRole === "host")) stepHaunting(this, dt);
     const p = this.p;
     if (this.netRole !== "follower") {
     this.world.stepWater(dt); this.updateFish(dt);

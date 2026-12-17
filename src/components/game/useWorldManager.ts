@@ -21,22 +21,23 @@ export function useWorldManager(game: Game) {
   const inviteFn = useServerFn(createInvite), joinFn = useServerFn(joinWorld), sharedFn = useServerFn(listSharedWorlds), leaveFn = useServerFn(leaveWorld);
   const shared = useQuery({ queryKey: ["shared-worlds", user?.id], queryFn: () => sharedFn(), enabled: !!user, retry: 1 });
   const worlds = useQuery({ queryKey: ["worlds", user?.id], queryFn: () => list(), enabled: !!user, retry: 1 });
-  const newWorld = () => { active.current = null; setOnline(null); setName("My bunker world"); setMessage(""); };
+  const newWorld = () => { active.current = null; game.netRevision = null; setOnline(null); setName("My bunker world"); setMessage(""); };
 
   const save = useCallback(async () => {
     const owner = userRef.current?.id;
     if (!owner) { setMessage("Sign in to save this world."); return false; }
     if (busy.current || game.status === "title") return false;
-    if (active.current?.guest) { setMessage("The world's owner saves shared worlds."); return true; }
+    if (game.netRole && !game.netReady) { setMessage("Wait for the live world to sync before saving."); return false; }
     busy.current = true; setPending(true); setMessage("Saving…");
     const current = active.current?.owner === owner ? active.current : { id: crypto.randomUUID(), owner, revision: 0 };
     try {
-      const result = await saveFn({ data: { id: current.id, revision: current.revision, name: nameRef.current.trim() || "My bunker world", snapshot: JSON.stringify(snapshotGame(game)) } });
+      const result = await saveFn({ data: { id: current.id, revision: game.netRevision ?? current.revision, name: nameRef.current.trim() || "My bunker world", snapshot: JSON.stringify(snapshotGame(game)) } });
       if (userRef.current?.id !== owner) return false;
       active.current = { ...current, revision: result.revision };
+      game.netRevision = result.revision; game.onNetSaved?.(result.revision);
       setOnline((o) => o?.id === current.id ? o : { id: current.id, host: true, ownerId: owner });
-      setMessage("Saved to your account");
-      await queryClient.invalidateQueries({ queryKey: ["worlds", owner] });
+      setMessage(current.guest ? "Progress saved to the shared world" : "World progress saved");
+      await Promise.all([queryClient.invalidateQueries({ queryKey: ["worlds", owner] }), queryClient.invalidateQueries({ queryKey: ["shared-worlds", owner] })]);
       return true;
     } catch (e) { setMessage(e instanceof Error ? e.message : "Save failed. Please try again."); return false; }
     finally { busy.current = false; setPending(false); }
@@ -49,7 +50,7 @@ export function useWorldManager(game: Game) {
     try {
       const row = await load({ data: { id } });
       if (userRef.current?.id !== owner) return false;
-      restoreGame(game, row.payload); setName(row.name);
+      restoreGame(game, row.payload); game.netRevision = row.revision; setName(row.name);
       active.current = { id: row.id, revision: row.revision, owner, guest: !row.isOwner };
       setOnline({ id: row.id, host: row.isOwner, ownerId: row.user_id, ...(row.invite_code ? { code: row.invite_code } : {}) });
       setMessage(row.isOwner ? "World restored" : "Joined shared world"); return true;
@@ -57,7 +58,8 @@ export function useWorldManager(game: Game) {
     finally { busy.current = false; setPending(false); }
   };
   const invite = async () => {
-    if (!active.current || active.current.guest) { if (!(await save())) return; }
+    if (active.current?.guest) { setMessage("Only the world owner can create invites."); return; }
+    if (!active.current) { if (!(await save())) return; }
     const id = active.current?.id; if (!id) return;
     try { const { code } = await inviteFn({ data: { id } }); setOnline({ id, host: true, ownerId: user?.id ?? "", code }); setMessage(`Invite code: ${code}`); }
     catch (e) { setMessage(e instanceof Error ? e.message : "Could not create invite"); }

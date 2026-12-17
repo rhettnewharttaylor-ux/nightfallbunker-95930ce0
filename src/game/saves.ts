@@ -8,7 +8,7 @@ const count = number.int().nonnegative().max(1e9);
 const position = { x: number, y: number, z: number };
 const mobSize = z.enum(["mini", "normal", "giant", "colossal"]);
 const bunker = z.object({ ...position, entrance: z.tuple([number, number, number]), hidden: z.boolean(), variant: z.enum(["entry", "store", "deep"]).optional(), vents: z.boolean().optional() });
-export const snapshotSchema = z.object({
+const snapshotFields = z.object({
   version: z.literal(1), seed: number.int().nonnegative().max(0xffffffff), size: z.enum(["small", "medium", "large", "huge", "colossal"]),
   dayLen: number.min(30).max(1000),
   blocks: z.array(z.tuple([count.refine((id) => id === 0 || Boolean(BLOCKS[id]) || RETIRED_ENERGY_BLOCKS.has(id), "Unknown block").transform((id) => RETIRED_ENERGY_BLOCKS.has(id) ? AIR : id), count.positive()])).max(256 * 256 * H),
@@ -45,11 +45,19 @@ export const snapshotSchema = z.object({
   mobCharges: z.array(z.object({ ...position, fuse: number.min(0).max(3), kind: z.enum(["walker", "runner", "brute", "deer", "boar"]), count: count.min(1).max(25), size: mobSize.optional() })).max(8).default([]),
   decoys: z.array(z.object({ ...position, id: count, yaw: number, life: number.min(0).max(30) })).max(8).default([]),
   bombs: z.array(z.object({ ...position, fuse: number.min(0).max(3) })).max(1000),
+});
+export const personalProgressSchema = snapshotFields.pick({
+  p: true, inv: true, tools: true, kills: true, selected: true, hotbar: true, air: true,
+  digMode: true, buildMode: true, sandbox: true, infinite: true, invincible: true, instantDig: true, creative: true,
+  extendedSandbox: true, flight: true, invisible: true, radar: true, mini: true, mirror: true, mobLoadout: true, keypadPin: true,
+});
+export const snapshotSchema = snapshotFields.extend({
+  playerProgress: z.record(z.string().uuid(), personalProgressSchema).default({}),
 }).superRefine((s, ctx) => {
   const width = MAP_SIZES[s.size];
   if (s.blocks.reduce((sum, [, n]) => sum + n, 0) !== width * width * H) ctx.addIssue({ code: "custom", message: "Incomplete world terrain" });
   if (new Set(s.hotbar).size !== HOTBAR_SLOTS) ctx.addIssue({ code: "custom", message: "Duplicate hotbar items" });
-  if (!s.extendedSandbox && (s.flight || s.invisible || s.alwaysDay || s.radar || s.mini || s.mirror || s.mobCharges.length || s.decoys.length)) ctx.addIssue({ code: "custom", message: "Extended tools not unlocked" });
+  if (!s.extendedSandbox && (s.flight || s.invisible || s.radar || s.mini || s.mirror)) ctx.addIssue({ code: "custom", message: "Extended tools not unlocked" });
 });
 export type WorldSnapshot = z.infer<typeof snapshotSchema>;
 
@@ -63,7 +71,7 @@ export function snapshotGame(g: Game): WorldSnapshot {
     else blocks.push([block, 1]);
   }
   return snapshotSchema.parse({
-    version: 1, size, seed: g.seed, dayLen: g.dayLen, blocks, bunkers: g.world.bunkers,
+    version: 1, size, playerProgress: g.playerProgress, seed: g.seed, dayLen: g.dayLen, blocks, bunkers: g.world.bunkers,
     fish: g.fish, waterFlow: [...g.world.waterLevels], keypadDoors: [...g.world.keypadDoors], keypadPin: g.keypadPin,
     signs: [...g.world.signs], waypoints: g.waypoints,
     p: g.p, inv: g.inv, tools: g.tools, time: g.time, day: g.day, nightsSurvived: g.nightsSurvived,

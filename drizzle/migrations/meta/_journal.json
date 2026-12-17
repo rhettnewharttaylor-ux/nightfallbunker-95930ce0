@@ -22,6 +22,13 @@
       "when": 1797382976088,
       "tag": "0002_recover_nightfall_saves_and_large_worlds",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797513672838,
+      "tag": "0003_member_shared_world_progress",
+      "breakpoints": true
     }
   ]
 }

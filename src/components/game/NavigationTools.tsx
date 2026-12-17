@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Game } from "@/game/sim";
-import { addWaypoint, writeSign } from "@/game/navigation";
+import { addWaypoint, removeWaypoint, writeSign } from "@/game/navigation";
 import { SIGN } from "@/game/world";
 import { Button } from "@/components/ui/button";
 
@@ -14,7 +14,7 @@ export function NavigationTools({ game }: { game: Game }) {
       <input aria-label="Waypoint name" maxLength={40} required value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 bg-hud-track p-2" placeholder="River crossing" />
       <Button type="submit">Add pin</Button>
     </form>
-    {game.waypoints.map((pin) => <div key={pin.id} className="flex items-center justify-between gap-2"><span>{pin.name} · {Math.round(Math.hypot(pin.x-game.p.x, pin.z-game.p.z))}m</span><Button size="sm" variant="ghost" aria-label={`Remove waypoint ${pin.name}`} onClick={() => { game.waypoints = game.waypoints.filter((p) => p.id !== pin.id); }}>Remove</Button></div>)}
+    {game.waypoints.map((pin) => <div key={pin.id} className="flex items-center justify-between gap-2"><span>{pin.name} · {Math.round(Math.hypot(pin.x-game.p.x, pin.z-game.p.z))}m</span><Button size="sm" variant="ghost" aria-label={`Remove waypoint ${pin.name}`} onClick={() => { removeWaypoint(game, pin.id); }}>Remove</Button></div>)}
     <Button size="sm" onClick={() => game.equip(SIGN)}>Equip sign</Button><p className="text-xs text-hud-ink/70">Craft and place a sign, look at it, then open the map to write it.</p>
     {sign && <form onSubmit={(e) => { e.preventDefault(); setNotice(writeSign(game, sign, text) ? "Sign saved." : "Could not write this sign."); }} className="space-y-2"><p>{game.world.signs.get(sign) || "Blank sign"}</p><textarea aria-label="Sign text" maxLength={160} value={text} onChange={(e) => setText(e.target.value)} className="w-full bg-hud-track p-2" /><Button type="submit">Write sign</Button></form>}
     {notice && <p role="status">{notice}</p>}

@@ -40,3 +40,8 @@
 - [x] Add shaped tables, end tables, chairs, sofas, TVs, nightstands and pool chairs.
 - [x] Add flowers, flowerpots and planting flowers inside pots, with save/restore support.
 - [x] Test placement, planting, persistence and visible furniture in the game.
+
+## Shared progress request
+- [ ] Let every world member save the same shared world, preserving ownership and each player’s progress.
+- [ ] Synchronize terrain, water, furniture, signs, waypoints, doors, creatures and Haunted Mode; recover live state after joining or reconnecting.
+- [ ] Test shared-save permissions and multiplayer synchronization, and verify available browser flows.

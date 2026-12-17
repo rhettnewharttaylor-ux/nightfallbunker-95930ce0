@@ -192,6 +192,20 @@ export type Database = {
       can_join_game_topic: { Args: { topic: string }; Returns: boolean }
       join_world: { Args: { code: string }; Returns: string }
       resolve_login_name: { Args: { handle: string }; Returns: string }
+      save_shared_world: {
+        Args: {
+          p_day: number
+          p_id: string
+          p_name: string
+          p_payload: Json
+          p_revision: number
+          p_size: string
+        }
+        Returns: {
+          revision: number
+          updated_at: string
+        }[]
+      }
       save_world: {
         Args: {
           p_day: number

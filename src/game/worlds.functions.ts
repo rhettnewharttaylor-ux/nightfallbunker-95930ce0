@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { snapshotSchema } from "./saves";
+import { progressForPlayer } from "./shared-progress";
 import type { Json } from "@/integrations/supabase/types";
 
 export const listWorlds = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
@@ -14,20 +15,21 @@ export const loadWorld = createServerFn({ method: "POST" }).middleware([requireS
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase.from("world_saves").select("*").eq("id", data.id).single();
     if (error || !row) throw new Error("This world could not be opened.");
-    return { ...row, isOwner: row.user_id === context.userId, payload: snapshotSchema.parse(row.payload) };
+    return { ...row, isOwner: row.user_id === context.userId, payload: progressForPlayer(snapshotSchema.parse(row.payload), context.userId, row.user_id) };
   });
 export const saveWorld = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; name: string; revision: number; snapshot: string }) => z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(60), revision: z.number().int().nonnegative(), snapshot: z.string().max(8_000_000) }).parse(input))
   .handler(async ({ data, context }) => {
     const snapshot = snapshotSchema.parse(JSON.parse(data.snapshot));
-    const { data: saved, error } = await context.supabase.rpc("save_world", {
+    const { data: saved, error } = await context.supabase.rpc("save_shared_world", {
       p_id: data.id,
       p_name: data.name,
       p_size: snapshot.size,
       p_day: snapshot.day,
       p_payload: snapshot as NonNullable<Json>,
+      p_revision: data.revision,
     }).single();
-    if (error || !saved) throw new Error("Save failed. Please try again.");
+    if (error || !saved) throw new Error(error?.message.includes("World changed") ? "Another player saved newer progress. Wait for the world to sync, then save again." : "Save failed. Please try again.");
     return saved;
   });
 export const deleteWorld = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])

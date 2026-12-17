@@ -122,7 +122,7 @@ export class World {
     const i = this.idx(x, y, z);
     if (this.data[i] === b) {
       // Placing collected water into flowing water creates a settled source.
-      if (b === WATER && this.waterLevels.delete(i)) this.waterQueue.add(i);
+      if (b === WATER && this.waterLevels.delete(i)) { this.waterQueue.add(i); this.onEdit?.(x, y, z, b); }
       return;
     }
     const old = this.data[i];
@@ -218,7 +218,7 @@ export class World {
         }
         if (supplied > WATER_REACH) { this.set(x, y, z, AIR); continue; }
         if (supplied !== level) {
-          level = supplied; this.waterLevels.set(i, level);
+          level = supplied; this.waterLevels.set(i, level); this.onEdit?.(x, y, z, WATER);
           for (const [dx, dy, dz] of [[1,0,0],[-1,0,0],[0,-1,0],[0,0,1],[0,0,-1]] as const) {
             if (this.get(x + dx, y + dy, z + dz) === WATER) this.waterQueue.add(this.idx(x + dx, y + dy, z + dz));
           }

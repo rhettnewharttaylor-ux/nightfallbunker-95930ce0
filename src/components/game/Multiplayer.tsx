@@ -5,15 +5,14 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Game } from "@/game/sim";
 import { z } from "zod";
-import { BLOCKS, MAP_SIZES, H } from "@/game/world";
 import { snapshotGame } from "@/game/saves";
-import { actionSchema, applyKeypadDoors, applySharedAttack, applySharedState, coordinator, playerStateSchema, sharedState, terrainSchema, type SharedPlayer } from "@/game/multiplayer";
+import { actionSchema, applyLiveTerrain, applyWaypointAction, applyWorldEdits, worldEdits, applySharedAttack, applySharedState, coordinator, playerStateSchema, sharedState, sharedStateSchema, terrainSchema, type SharedPlayer } from "@/game/multiplayer";
 
 type NetState = SharedPlayer;
 type Edit = [number, number, number, number];
 const NET_TICK = 0.5;
 const EDIT_FLUSH = 0.25;
-const editSchema = z.array(z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int().refine((b) => b === 0 || Boolean(BLOCKS[b]))])).max(400);
+const liveSnapshotSchema = z.object({ terrain: terrainSchema, state: sharedStateSchema, revision: z.number().int().nonnegative() });
 const tmp = new THREE.Vector3();
 const COLORS = ["#d9a441", "#4a90c2", "#c2554a", "#6fae5a", "#9a6fc2", "#c27d4a", "#4ac2b3"];
 
@@ -26,13 +25,16 @@ export function Multiplayer({ game, worldId, ownerId, playerId, name, onRoster }
   const meshes = useRef(new Map<string, THREE.Group>());
   const outbox = useRef<Edit[]>([]);
   const applying = useRef(false);
-  const acc = useRef(0), editAcc = useRef(0);
+  const acc = useRef(0), editAcc = useRef(0), transferAcc = useRef(0);
   const last = useRef({ x: 0, y: 0, z: 0, ry: 0, at: -10 });
   const rosterCb = useRef(onRoster); rosterCb.current = onRoster;
   const nameRef = useRef(name); nameRef.current = name;
   const host = useRef<string | null>(null);
   const sequence = useRef(0), received = useRef(-1);
   const ready = useRef(false);
+  const pendingEdits = useRef<unknown[]>([]);
+  const latestShared = useRef<unknown>(null);
+  const lastRequest = useRef(0), lastChunk = useRef(0);
   const initial = useRef<{ transfer: string; total: number; chunks: Map<number, string> } | null>(null);
   const transfers = useRef<{ target: string; transfer: string; index: number; total: number; data: string }[]>([]);
   const lastAttack = useRef(new Map<string, number>());
@@ -40,34 +42,37 @@ export function Multiplayer({ game, worldId, ownerId, playerId, name, onRoster }
   const send = (event: string, payload: object) => { void channelRef.current?.send({ type: "broadcast", event, payload }); };
 
   useEffect(() => {
-    ready.current = false; received.current = -1; states.current.clear(); outbox.current = []; transfers.current = [];
+    ready.current = false; game.netReady = false; host.current = null; roster.current.clear(); initial.current = null; pendingEdits.current = []; latestShared.current = null; received.current = -1; states.current.clear(); outbox.current = []; transfers.current = [];
     const channel = supabase.channel(`world:${worldId}`, { config: { private: true, broadcast: { self: false }, presence: { key: playerId } } });
-    const toolsAllowed = () => game.netSharedTools && [...states.current.values()].every((p) => p.shareTools) && states.current.size === roster.current.size;
+    const toolsAllowed = () => true;
     game.netToolsAllowed = toolsAllowed;
     game.onNetAction = (action) => send("action", { id: playerId, nonce: crypto.randomUUID(), action });
+    game.onNetSaved = (revision) => send("saved", { id: playerId, revision });
     game.onNetDamage = (id, damage) => send("damage", { id: playerId, target: id, damage });
     channel
+      .on("broadcast", { event: "saved" }, ({ payload }) => {
+        if (roster.current.has(payload.id) && Number.isInteger(payload.revision) && payload.revision > (game.netRevision ?? 0)) game.netRevision = payload.revision;
+      })
       .on("broadcast", { event: "state" }, ({ payload }) => { const result = playerStateSchema.safeParse(payload); if (result.success && roster.current.has(result.data.id)) { states.current.set(result.data.id, result.data); game.netPlayers = [...states.current.values()]; } })
       .on("broadcast", { event: "edits" }, ({ payload }) => {
-        if (!roster.current.has(payload.id)) return;
-        const result = editSchema.safeParse(payload.edits); if (!result.success) return;
-        const list = result.data;
+        if (!roster.current.has(payload.id) || (host.current !== playerId && payload.id !== host.current)) return;
         applying.current = true;
         try {
-          for (const [x, y, z, b] of list) if (game.world.inBounds(x, y, z)) game.world.set(x, y, z, b);
-          if (payload.doors !== undefined) applyKeypadDoors(game, payload.doors);
+          if (applyWorldEdits(game, payload)) {
+            if (initial.current || !ready.current) pendingEdits.current.push(payload);
+            if (host.current === playerId) outbox.current.push(...payload.edits);
+          }
         } finally { applying.current = false; }
-        if (host.current === playerId && payload.id !== playerId) outbox.current.push(...list);
       })
       .on("broadcast", { event: "shared" }, ({ payload }) => {
         if (payload.id !== host.current || host.current === playerId || !Number.isInteger(payload.sequence) || payload.sequence <= received.current) return;
         applying.current = true;
-        try { if (applySharedState(game, payload.state)) received.current = payload.sequence; } finally { applying.current = false; }
+        try { if (applySharedState(game, payload.state)) { received.current = payload.sequence; latestShared.current = payload.state; if (Number.isInteger(payload.revision)) game.netRevision = Math.max(game.netRevision ?? 0, payload.revision); } } finally { applying.current = false; }
       })
       .on("broadcast", { event: "request" }, ({ payload }) => {
         if (host.current !== playerId || !roster.current.has(payload.id)) return;
         const snapshot = snapshotGame(game);
-        const data = JSON.stringify(terrainSchema.parse(snapshot));
+        const data = JSON.stringify({ terrain: terrainSchema.parse(snapshot), state: sharedState(game), revision: game.netRevision ?? 0 });
         const transfer = crypto.randomUUID(), total = Math.ceil(data.length / 24000);
         transfers.current = transfers.current.filter((p) => p.target !== payload.id);
         for (let index=0; index<total; index++) transfers.current.push({ target: payload.id, transfer, index, total, data: data.slice(index*24000,(index+1)*24000) });
@@ -77,15 +82,20 @@ export function Multiplayer({ game, worldId, ownerId, playerId, name, onRoster }
         if (initial.current?.transfer !== payload.transfer) initial.current = { transfer: payload.transfer, total: payload.total, chunks: new Map() };
         const transfer = initial.current;
         if (!transfer) return;
-        transfer.chunks.set(payload.index, payload.data);
+        transfer.chunks.set(payload.index, payload.data); lastChunk.current = performance.now();
         if (transfer.chunks.size !== transfer.total) return;
         try {
           const raw = Array.from({ length: payload.total }, (_,i) => transfer.chunks.get(i) ?? "").join("");
-          const terrain = terrainSchema.parse(JSON.parse(raw));
-          if (MAP_SIZES[terrain.size] !== game.world.w || terrain.blocks.reduce((n,[,count])=>n+count,0) !== game.world.w*game.world.d*H) return;
-          let offset=0; for (const [block,count] of terrain.blocks) { game.world.data.fill(block,offset,offset+count); offset+=count; }
-          game.world.waterLevels = new Map(terrain.waterFlow); game.world.bunkers = terrain.bunkers; game.seed = terrain.seed;
-          game.world.invalidateMeshes(); game.world.resumeWater(); game.updatePower(); ready.current = true; initial.current = null;
+          const live = liveSnapshotSchema.parse(JSON.parse(raw));
+          applying.current = true;
+          try {
+            if (!applyLiveTerrain(game, live.terrain)) throw new Error("Invalid live terrain");
+            applySharedState(game, latestShared.current ?? live.state);
+            for (const edit of pendingEdits.current) applyWorldEdits(game, edit);
+            for (const edit of outbox.current) applyWorldEdits(game, worldEdits(game, [edit]));
+            game.netRevision = Math.max(game.netRevision ?? 0, live.revision);
+            pendingEdits.current = []; ready.current = true; game.netReady = true; initial.current = null;
+          } finally { applying.current = false; }
         } catch { game.toast("Live world could not be received. Rejoin the world."); }
       })
       .on("broadcast", { event: "damage" }, ({ payload }) => {
@@ -98,6 +108,8 @@ export function Multiplayer({ game, worldId, ownerId, playerId, name, onRoster }
         if (!result.success || !player) return;
         seenActions.current.add(payload.nonce); if (seenActions.current.size > 2000) seenActions.current.clear();
         const action=result.data;
+        if (action.type === "waypoint" || action.type === "removeWaypoint") { applyWaypointAction(game, action); return; }
+        if (action.type === "haunted") { game.setHaunted(action.on); return; }
         if (action.type === "attack") {
           const now=performance.now(); if (now-(lastAttack.current.get(player.id)??-1000)<250) return;
           lastAttack.current.set(player.id,now); applySharedAttack(game,player,action.mob,action.animal); return;
@@ -121,16 +133,16 @@ export function Multiplayer({ game, worldId, ownerId, playerId, name, onRoster }
         for (const id of [...states.current.keys()]) if (!roster.current.has(id)) states.current.delete(id);
         setIds(others);
         const next=coordinator(Object.keys(state),ownerId);
-        if (next !== host.current) { host.current=next; received.current=-1; sequence.current=0; }
+        if (next !== host.current) { host.current=next; received.current=-1; sequence.current=0; ready.current=next===playerId; game.netReady=ready.current; initial.current=null; latestShared.current=null; pendingEdits.current=[]; }
         game.netRole=next===playerId?"host":"follower";
         game.netPlayers=[...states.current.values()];
-        if (next===playerId) ready.current=true;
-        else if (!ready.current && next) send("request", { id: playerId });
+        if (next===playerId) { ready.current=true; game.netReady=true; }
+        else if (!ready.current && next) { lastRequest.current=performance.now(); send("request", { id: playerId }); }
         rosterCb.current(others.map((id) => state[id]?.[0]?.name ?? "Survivor"));
       })
-      .subscribe((status) => { console.log("[net] channel:", status); if (status === "SUBSCRIBED") void channel.track({ name: nameRef.current }); });
+      .subscribe((status) => { console.log("[net] channel:", status); if (status === "SUBSCRIBED") { ready.current=false; game.netReady=false; initial.current=null; host.current=null; void channel.track({ name: nameRef.current }); } else { ready.current=false; game.netReady=false; } });
     channelRef.current = channel;
-    return () => { channelRef.current = null; game.world.onEdit = null; game.netRole=null; game.netPlayers=[]; game.onNetAction=null; game.onNetDamage=null; game.netToolsAllowed=null; void supabase.removeChannel(channel); rosterCb.current([]); };
+    return () => { channelRef.current = null; game.world.onEdit = null; game.netRole=null; game.netReady=false; game.onNetSaved=null; game.netPlayers=[]; game.onNetAction=null; game.onNetDamage=null; game.netToolsAllowed=null; void supabase.removeChannel(channel); rosterCb.current([]); };
   }, [worldId, ownerId, playerId, game]);
 
   useFrame(({ clock }, raw) => {
@@ -145,16 +157,23 @@ export function Multiplayer({ game, worldId, ownerId, playerId, name, onRoster }
     }
     const channel = channelRef.current;
     if (!channel || document.hidden) return;
+    const now = performance.now();
+    if (host.current && host.current !== playerId && ((!ready.current && now-Math.max(lastRequest.current,lastChunk.current)>5000) || (ready.current && !initial.current && now-lastRequest.current>60000))) {
+      lastRequest.current=now; pendingEdits.current=[]; send("request", { id: playerId });
+    }
     editAcc.current += Math.min(raw, 1);
     if (editAcc.current >= EDIT_FLUSH && outbox.current.length) {
       editAcc.current = 0;
       const edits = outbox.current.splice(0, 400);
-      void channel.send({ type: "broadcast", event: "edits", payload: { id: playerId, edits, doors: [...game.world.keypadDoors] } });
+      void channel.send({ type: "broadcast", event: "edits", payload: { id: playerId, ...worldEdits(game, edits) } });
+    }
+    transferAcc.current += Math.min(raw, 1);
+    if (host.current === playerId && transferAcc.current >= EDIT_FLUSH && transfers.current.length) {
+      transferAcc.current = 0; const part=transfers.current.shift(); if(part) send("terrain", { id: playerId,...part });
     }
     acc.current += Math.min(raw, 1); if (acc.current < NET_TICK) return; acc.current = 0;
     if (host.current === playerId) {
-      send("shared", { id: playerId, sequence: ++sequence.current, state: sharedState(game) });
-      const part=transfers.current.shift(); if(part) send("terrain", { id: playerId,...part });
+      send("shared", { id: playerId, sequence: ++sequence.current, state: sharedState(game), revision: game.netRevision ?? 0 });
     }
     const r = (v: number) => Math.round(v * 100) / 100;
     const x = r(game.p.x), y = r(game.p.y), z = r(game.p.z), ry = r(game.p.yaw + Math.PI);
