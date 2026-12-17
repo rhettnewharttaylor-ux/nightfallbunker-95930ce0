@@ -1,3 +1,4 @@
+import { stepHaunting, type Apparition, type GhostWhisper } from "./haunted";
 import { DECORATIONS, FURNITURE, FLOWERS, POTS, FLOWERPOT, pottedFlower } from "./furniture";
 // Game rules and simulation. Plain TypeScript; the scene only draws this state.
 import type { z } from "zod";
@@ -6,7 +7,7 @@ import { poweredNetwork } from "./power";
 import type { SharedAction, SharedPlayer } from "./multiplayer";
 import { clearShot, enclosedRoom, hordeQuota, hordeSpeed, SLEEP_SAFE_RADIUS, TURRET_DAMAGE, TURRET_INTERVAL } from "./defense";
 import { World, W, D, AIR, GRASS, DIRT, STONE, LOG, LEAVES, PLANKS, BRICK, ORE, STEEL, BLOCKS, raycast, WATER, LAVA, DOOR, SPIKES, LAMP, BIRCH, SEA, LADDER, VENT, BLAST_DOOR, CONCRETE, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, GLASS, STONE_BRICKS, IRON_BARS, TORCH, SAND, BARRIER, KEYPAD_DOOR, SPONGE, SIGN, setMapSize, MAP_SIZES, type MapSize } from "./world";
-export type WorldSettings = { seed: string; size: MapSize; dayLen: number; creative?: boolean };
+export type WorldSettings = { seed: string; size: MapSize; dayLen: number; creative?: boolean; haunted?: boolean };
 
 export const DAY_LEN = 140, NIGHT_LEN = 80, CYCLE = DAY_LEN + NIGHT_LEN;
 const GRAVITY = 24, JUMP = 7.6, SPEED = 4.6, REACH = 5.5;
@@ -133,6 +134,17 @@ export class Game {
   seed = 0;
   /** Sound/feedback events drained by the view each frame. */
   events: string[] = [];
+  haunted = false; hauntedFlicker = true;
+  hauntTimer = 8; hauntCount = 0;
+  apparition: Apparition | null = null;
+  ghostWhispers: GhostWhisper[] = [];
+  setHaunted(on: boolean) {
+    if (this.netRole === "follower") return false;
+    this.haunted = on; this.hauntTimer = 8; this.hauntCount = 0;
+    this.apparition = null; this.ghostWhispers = [];
+    this.toast(on ? "Haunted Mode enabled — you are not alone" : "Haunted Mode disabled");
+    return true;
+  }
   /** Touch movement input, -1..1 */
   stick = { x: 0, y: 0 };
   jumpHeld = false;
@@ -270,12 +282,14 @@ export class Game {
     const count = this.world.drainFlood(); this.updateFish(0); this.toast(`Drained ${count} floodwater blocks`); return true;
   }
 
-  start(seed: number | string = Math.floor(Math.random() * 1e6), opts: { size?: MapSize; dayLen?: number; creative?: boolean } = {}) {
+  start(seed: number | string = Math.floor(Math.random() * 1e6), opts: { size?: MapSize; dayLen?: number; creative?: boolean; haunted?: boolean } = {}) {
     setMapSize(MAP_SIZES[opts.size ?? "small"]);
     this.dayLen = opts.dayLen ?? DAY_LEN; this.nightLen = Math.round(this.dayLen * (NIGHT_LEN / DAY_LEN));
     const n = typeof seed === "number" ? seed : /^\d+$/.test(seed.trim()) ? Number(seed) : [...seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7) >>> 0;
     this.seed = n;
     this.world.generate(n);
+    this.haunted = !!opts.haunted; this.hauntedFlicker = true;
+    this.hauntTimer = 8; this.hauntCount = 0; this.apparition = null; this.ghostWhispers = []; this.events = [];
     this.keypadPin = "";
     this.p = { x: W / 2 + 0.5, y: this.world.surface(W / 2, D / 2) + 0.01, z: D / 2 + 0.5, vy: 0, ground: false, yaw: Math.PI, pitch: 0, health: 100 };
     this.inv = { [PLANKS]: 6 };
@@ -622,6 +636,7 @@ export class Game {
     if (this.status === "title") return;
     const playerActive = this.status === "playing" && !this.paused;
     if (!playerActive && this.netRole !== "host") return;
+    if (playerActive) stepHaunting(this, dt);
     const p = this.p;
     if (this.netRole !== "follower") {
     this.world.stepWater(dt); this.updateFish(dt);

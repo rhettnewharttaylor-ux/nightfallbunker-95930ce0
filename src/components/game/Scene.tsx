@@ -1,3 +1,5 @@
+import { HauntedScene, HauntedLamp } from "./HauntedScene";
+import { hauntedLight } from "@/game/haunted";
 import type { GamePreferences } from "@/game/preferences";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -111,6 +113,7 @@ export function Scene({ game, onReady, prefs, onFps }: { game: Game; onReady: ()
     const t = (game.time % game.cycle) / game.dayLen;
     if (dk > 0 && dk < 1) sky.copy(DAY_SKY).lerp(DUSK, Math.sin(dk * Math.PI)).lerp(NIGHT_SKY, dk);
     else sky.copy(dk >= 1 ? NIGHT_SKY : DAY_SKY);
+    if (game.haunted) sky.lerp(new THREE.Color("#536c72"), .25);
     scene.background = sky;
     if (scene.fog) {
       const fog = scene.fog as THREE.Fog;
@@ -125,7 +128,7 @@ export function Scene({ game, onReady, prefs, onFps }: { game: Game; onReady: ()
       sun.current.color.set(dk > 0.95 ? "#8fa3d9" : "#fff1d6");
     }
     if (amb.current) amb.current.intensity = 0.9 * (1 - dk) + 0.25;
-    if (lamp.current) { lamp.current.position.set(ex, ey, ez); lamp.current.intensity = dk * 18; }
+    if (lamp.current) { lamp.current.position.set(ex, ey, ez); lamp.current.intensity = dk * 18 * hauntedLight(game.time, game.haunted, game.hauntedFlicker); }
 
     const tg = game.target;
     if (hl.current) {
@@ -156,6 +159,7 @@ export function Scene({ game, onReady, prefs, onFps }: { game: Game; onReady: ()
 
   return (
     <>
+      <HauntedScene game={game} />
       <DefenseParts game={game} />
       <WorldDetails game={game} />
       <KeypadParts game={game} />
@@ -169,7 +173,7 @@ export function Scene({ game, onReady, prefs, onFps }: { game: Game; onReady: ()
       <FishSchool game={game} />
       {game.bombs.map((bomb, i) => <mesh key={i} position={[bomb.x, bomb.y, bomb.z]}><boxGeometry args={[0.45, 0.45, 0.45]} /><meshLambertMaterial color={bomb.fuse % 0.5 < 0.25 ? "#ef553b" : "#454c40"} emissive="#451509" /></mesh>)}
       {game.mobCharges.map((charge, i) => <mesh key={`charge-${i}`} position={[charge.x, charge.y, charge.z]}><boxGeometry args={[0.45, 0.45, 0.45]} /><meshLambertMaterial color={new THREE.Color(...(charge.fuse % 0.5 < 0.25 ? [0.9, 0.7, 0.2] as const : [0.2, 0.5, 0.3] as const))} /></mesh>)}
-      {game.world.bunkers.flatMap((bunker, i) => [[bunker.x + 1.5, bunker.y + 2.5, bunker.z + 1.5], [bunker.x + 6.5, bunker.y + 2.5, bunker.z + 6.5]].map((position, j) => <pointLight key={`${i}-${j}`} position={position as [number, number, number]} intensity={12} distance={9} decay={1.5} color="#ffe0a2" />))}
+      {game.world.bunkers.flatMap((bunker, i) => [[bunker.x + 1.5, bunker.y + 2.5, bunker.z + 1.5], [bunker.x + 6.5, bunker.y + 2.5, bunker.z + 6.5]].map((position, j) => <HauntedLamp key={`${i}-${j}`} game={game} position={position as [number, number, number]} />))}
       <mesh ref={hl}>
         <boxGeometry args={[1.01, 1.01, 1.01]} />
         <meshBasicMaterial color="#111" wireframe transparent opacity={0.6} />

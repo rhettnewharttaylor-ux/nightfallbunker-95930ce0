@@ -36,7 +36,7 @@ export const sharedStateSchema = snapshotSchema.innerType().pick({
   time: true, day: true, dayLen: true, nightsSurvived: true,
   nextId: true, spawnQuota: true, spawnedThisNight: true, spawnT: true,
   zombies: true, animals: true, fish: true, mobCharges: true, decoys: true, bombs: true,
-  keypadDoors: true, alwaysDay: true,
+  keypadDoors: true, alwaysDay: true, haunted: true,
 });
 export type SharedState = z.infer<typeof sharedStateSchema>;
 
@@ -50,7 +50,7 @@ export function sharedState(game: Game): SharedState {
     nextId: game.nextId, spawnQuota: game.spawnQuota, spawnedThisNight: game.spawnedThisNight, spawnT: game.spawnT,
     zombies: game.zombies, animals: game.animals, fish: game.fish,
     mobCharges: game.mobCharges, decoys: game.decoys, bombs: game.bombs,
-    keypadDoors: [...game.world.keypadDoors], alwaysDay: game.alwaysDay,
+    keypadDoors: [...game.world.keypadDoors], alwaysDay: game.alwaysDay, haunted: game.haunted,
   });
 }
 export function applyKeypadDoors(game: Game, input: unknown) {

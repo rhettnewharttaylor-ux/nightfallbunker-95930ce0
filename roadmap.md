@@ -12,7 +12,7 @@
 
 - [x] Fix save failures with automatic recovery and add one-click JSON world export/restore.
 - [x] Add stealth code entry and confetti for the `nightfall` code.
-- [ ] Add Haunted Mode.
+- [ ] Add Haunted Mode. Settings, saved mode state, cosmetic ruins, harmless apparitions, light dips and ghost whispers added; verification in progress.
 - [ ] Add remote player controls.
 - [ ] Add Ghost / Appear Offline.
 - [ ] Add customizable animal bomb sizes.

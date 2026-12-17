@@ -27,7 +27,10 @@ function noise(dur: number, vol = 0.5, cutoff = 1200) {
   s.connect(f).connect(g).connect(master); s.start();
 }
 export function playEvent(e: string) {
+  if (document.hidden) return;
   switch (e) {
+    case "haunt:whisper": noise(2.4, .08, 2400); tone(180, 1.8, "sine", .035, -35); break;
+    case "haunt:drone": tone(55, 5, "sine", .09, -8); tone(83, 4.5, "sine", .045, -10); break;
     case "break": noise(0.15, 0.6, 900); tone(120, 0.1, "square", 0.15, -60); break;
     case "place": tone(220, 0.08, "triangle", 0.4, -80); noise(0.05, 0.3, 600); break;
     case "hit": noise(0.1, 0.7, 2500); tone(180, 0.12, "sawtooth", 0.2, -100); break;

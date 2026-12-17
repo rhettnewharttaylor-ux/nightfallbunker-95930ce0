@@ -228,8 +228,9 @@ export default function GameApp() {
       <DeviceControls game={game} active={playing && !menu && !inventory && !account && !crafting} />
       {manager.online && game.status !== "title" && roster.length > 0 && <div className="hud-panel pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 !px-3 !py-1 text-xs">Online: {roster.join(", ")}</div>}
 
-      {user && manager.online && playing && !menu && !inventory && !account && !crafting && <GameChat key={manager.online.id} worldId={manager.online.id} playerId={user.id} onTyping={onChatTyping} />}
+      {user && manager.online && playing && !menu && !inventory && !account && !crafting && <GameChat whispers={game.ghostWhispers} key={manager.online.id} worldId={manager.online.id} playerId={user.id} onTyping={onChatTyping} />}
 
+      {playing && game.haunted && !menu && !inventory && !account && !crafting && <div className="pointer-events-none absolute bottom-44 right-4 z-20 hud-panel max-w-[min(280px,65vw)] !p-3 text-xs" role="log" aria-label="Ghost whispers" aria-live="polite"><span className="font-display text-primary">HAUNTED</span>{game.ghostWhispers.slice(-1).map(w => <p key={w.id} className="mt-1 italic">Ghost: {w.text}</p>)}</div>}
       {game.blastFlash > 0 && <div className="pointer-events-none absolute inset-0 bg-primary/30" />}
       {game.hurtFlash > 0 && <div className="pointer-events-none absolute inset-0 bg-destructive/30" />}
 
@@ -340,6 +341,12 @@ export default function GameApp() {
             </ol>}
             {menuView === "map" && <><BunkerMap game={game} /><NavigationTools game={game} /></>}
             {menuView === "settings" && <div className="mt-4 max-h-[60vh] space-y-3 overflow-y-auto text-left text-xs text-hud-ink/80">
+              <fieldset className="space-y-2 rounded border border-hud-track p-3"><legend className="font-display">Haunted Mode</legend>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={game.haunted} disabled={game.netRole === "follower"} onChange={e => { unlockAudio(); game.setHaunted(e.target.checked); }} />Haunted Mode</label>
+                <p>Harmless apparitions, ghost whispers, eerie ruins and spooky sounds. Your buildings stay untouched.</p>
+                {game.netRole === "follower" && <p>The host controls Haunted Mode for this shared world.</p>}
+                <label className="flex items-center gap-2"><input type="checkbox" checked={game.hauntedFlicker} onChange={e => { game.hauntedFlicker = e.target.checked; }} />Gentle light flicker</label>
+              </fieldset>
               <Preferences value={prefs} change={changePrefs} />
               <label className="flex items-center justify-between gap-3"><span>Show item name when switching</span><input type="checkbox" checked={showLabel} onChange={(e) => toggleLabel(e.target.checked)} /></label>
               <div className="space-y-3 border-t border-hud-track pt-4">
@@ -455,6 +462,7 @@ export default function GameApp() {
                   <option value={70}>Short</option><option value={140}>Normal</option><option value={280}>Long</option>
                 </select>
               </label>
+              <label className="col-span-3 flex items-center gap-2"><input type="checkbox" checked={!!settings.haunted} onChange={e => setSettings(s => ({ ...s, haunted: e.target.checked }))} />Haunted Mode (ghosts, whispers and eerie ruins)</label>
               <label className="col-span-3 flex items-center gap-2"><input type="checkbox" checked={!!settings.creative} onChange={(e) => setSettings((s) => ({ ...s, creative: e.target.checked }))} />Creative mode (unlimited blocks, no damage, instant digging)</label>
             </div>
             {best > 0 && <p className="mt-3 text-xs text-hud-ink/60">Best: {best} nights</p>}

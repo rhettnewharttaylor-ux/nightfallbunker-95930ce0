@@ -37,6 +37,7 @@ export const snapshotSchema = z.object({
   nextId: count, spawnedThisNight: count, spawnQuota: count, spawnT: number,
   air: number.min(0).max(10), digMode: z.enum(["single", "tunnel", "room"]), buildMode: z.enum(["single", "wall", "floor"]),
   sandbox: z.boolean(), infinite: z.boolean(), invincible: z.boolean(), instantDig: z.boolean(), creative: z.boolean().default(false),
+  haunted: z.boolean().default(false), hauntedFlicker: z.boolean().default(true),
   extendedSandbox: z.boolean().default(false),
   flight: z.boolean().default(false), invisible: z.boolean().default(false), alwaysDay: z.boolean().default(false),
   radar: z.boolean().default(false), mini: z.boolean().default(false), mirror: z.boolean().default(false),
@@ -70,6 +71,7 @@ export function snapshotGame(g: Game): WorldSnapshot {
     sirenDay: g.sirenDay, spawnedThisNight: g.spawnedThisNight, spawnQuota: g.spawnQuota, spawnT: g.spawnT,
     air: g.air, digMode: g.digMode, buildMode: g.buildMode, sandbox: g.sandbox,
     infinite: g.infinite, invincible: g.invincible, instantDig: g.instantDig, creative: g.creative, bombs: g.bombs,
+    haunted: g.haunted, hauntedFlicker: g.hauntedFlicker,
     extendedSandbox: g.extendedSandbox, flight: g.flight, invisible: g.invisible, alwaysDay: g.alwaysDay,
     radar: g.radar, mini: g.mini, mirror: g.mirror, mobLoadout: g.mobLoadout, mobCharges: g.mobCharges, decoys: g.decoys,
   });

@@ -1,3 +1,4 @@
+import type { GhostWhisper } from "@/game/haunted";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { MessageSquare, Send, X } from "lucide-react";
@@ -14,7 +15,7 @@ const messagesQuery = (worldId: string) => queryOptions({
   },
 });
 
-export function GameChat({ worldId, playerId, onTyping }: { worldId: string; playerId: string; onTyping: (typing: boolean) => void }) {
+export function GameChat({ worldId, playerId, onTyping, whispers = [] }: { worldId: string; playerId: string; onTyping: (typing: boolean) => void; whispers?: GhostWhisper[] }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -27,12 +28,12 @@ export function GameChat({ worldId, playerId, onTyping }: { worldId: string; pla
   return <div className="absolute bottom-32 left-4 z-40 w-[min(340px,calc(100vw-32px))]" onMouseDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
     {!open ? <Button size="sm" className="bg-hud text-hud-ink border border-hud-track" onClick={() => setOpen(true)}><MessageSquare size={16} />Chat</Button> : <section className="hud-panel !p-3" aria-label="World chat">
       <header className="mb-2 flex items-center justify-between"><h2 className="font-display text-sm">World chat</h2><Button size="icon" variant="ghost" aria-label="Close chat" onClick={() => { onTyping(false); setOpen(false); }}><X size={16} /></Button></header>
-      <Suspense fallback={<p role="status" className="text-sm">Connecting…</p>}><ChatMessages worldId={worldId} playerId={playerId} onTyping={onTyping} /></Suspense>
+      <Suspense fallback={<p role="status" className="text-sm">Connecting…</p>}><ChatMessages whispers={whispers} worldId={worldId} playerId={playerId} onTyping={onTyping} /></Suspense>
     </section>}
   </div>;
 }
 
-function ChatMessages({ worldId, playerId, onTyping }: { worldId: string; playerId: string; onTyping: (typing: boolean) => void }) {
+function ChatMessages({ worldId, playerId, onTyping, whispers }: { worldId: string; playerId: string; onTyping: (typing: boolean) => void; whispers: GhostWhisper[] }) {
   const client = useQueryClient();
   const query = messagesQuery(worldId);
   const { data } = useSuspenseQuery(query);
@@ -51,7 +52,7 @@ function ChatMessages({ worldId, playerId, onTyping }: { worldId: string; player
   return <>
     <div role="log" aria-label="Chat messages" aria-live="polite" className="max-h-[min(220px,30dvh)] space-y-2 overflow-y-auto text-sm select-text">
       {data.length === 0 && <p className="text-hud-ink/60">No messages yet.</p>}
-      {data.map((m) => <p key={m.id} className="break-words"><span className={m.user_id === playerId ? "text-primary font-semibold" : "text-hud-ink font-semibold"}>{m.sender_name}</span><span className="text-hud-ink/50"> · {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><br />{m.body}</p>)}<div ref={end} />
+      {data.map((m) => <p key={m.id} className="break-words"><span className={m.user_id === playerId ? "text-primary font-semibold" : "text-hud-ink font-semibold"}>{m.sender_name}</span><span className="text-hud-ink/50"> · {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><br />{m.body}</p>)}{whispers.map(w => <p key={`ghost-${w.id}`} className="italic text-primary"><b>Ghost (Haunted Mode)</b><br />{w.text}</p>)}<div ref={end} />
     </div>
     <form className="mt-3 flex gap-2" onSubmit={async (event) => {
       event.preventDefault();
