@@ -45,3 +45,13 @@
 - [ ] Let every world member save the same shared world, preserving ownership and each player’s progress.
 - [ ] Synchronize terrain, water, furniture, signs, waypoints, doors, creatures and Haunted Mode; recover live state after joining or reconnecting.
 - [ ] Test shared-save permissions and multiplayer synchronization, and verify available browser flows.
+
+## Game smoothness
+- [ ] Reduce repeated decoration rendering and multiplayer world scans without removing world content.
+- [ ] Spread terrain rebuilds across frames and adapt resolution for slower devices.
+- [ ] Add a performance readout and verify gameplay, rendering, and regression tests.
+
+## Chat improvements
+- [ ] Keep chat listening while closed and show new-message chimes and unread badges.
+- [ ] Show live typing indicators and persist read/unread progress per world member.
+- [ ] Test message notifications and reading behavior.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Scene } from "./Scene";
+import { Performance } from "./Performance";
 import { TouchControls } from "./TouchControls";
 import { NavigationTools } from "./NavigationTools";
 import { BunkerMap } from "./BunkerMap";
@@ -47,6 +48,9 @@ export default function GameApp() {
   const overlayRef = useRef({ account, inventory });
   overlayRef.current = { account, inventory };
   const wrap = useRef<HTMLDivElement>(null);
+  const performanceDisplay = useRef<HTMLDivElement>(null);
+  const [showStats, setShowStats] = useState(false);
+  useEffect(() => setShowStats(new URLSearchParams(window.location.search).has("stats")), []);
   const [, setTick] = useState(0);
   const [locked, setLocked] = useState(false);
   const [crafting, setCrafting] = useState(false);
@@ -222,13 +226,15 @@ export default function GameApp() {
     <div ref={wrap} className="relative h-screen w-screen select-none overflow-hidden bg-background font-body text-foreground"
       onMouseDown={onMouseDown} onContextMenu={(e) => e.preventDefault()}>
       <Canvas camera={{ fov: prefs.fov, near: 0.05, far: 120 }} dpr={prefs.quality === "eco" ? 0.75 : prefs.quality === "high" ? [1, 1.5] : [1, 1.25]}>
+        <Performance display={performanceDisplay} maxDpr={prefs.quality === "eco" ? .75 : prefs.quality === "high" ? 1.5 : 1.25} />
         <Scene onFps={setFps} prefs={prefs} game={game} onReady={() => wrap.current?.setAttribute("data-scene-ready", "true")} />
         {user && manager.online && game.status !== "title" && <Multiplayer game={game} worldId={manager.online.id} ownerId={manager.online.ownerId} playerId={user.id} name={(user.user_metadata?.["full_name"] as string | undefined) ?? user.email?.split("@")[0] ?? "Survivor"} onRoster={setRoster} />}
       </Canvas>
+      {showStats && <div ref={performanceDisplay} role="status" aria-label="Game performance" className="hud-panel pointer-events-none absolute right-3 top-16 z-50 text-xs">Measuring performance…</div>}
       <DeviceControls game={game} active={playing && !menu && !inventory && !account && !crafting} />
       {manager.online && game.status !== "title" && roster.length > 0 && <div className="hud-panel pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 !px-3 !py-1 text-xs">Online: {roster.join(", ")}</div>}
 
-      {user && manager.online && playing && !menu && !inventory && !account && !crafting && <GameChat whispers={game.ghostWhispers} key={manager.online.id} worldId={manager.online.id} playerId={user.id} onTyping={onChatTyping} />}
+      {user && manager.online && game.status !== "title" && <GameChat active={playing && !menu && !inventory && !account && !crafting} name={(user.user_metadata?.["full_name"] as string | undefined) ?? user.email?.split("@")[0] ?? "Survivor"} whispers={game.ghostWhispers} key={manager.online.id} worldId={manager.online.id} playerId={user.id} onTyping={onChatTyping} />}
 
       {playing && game.haunted && !menu && !inventory && !account && !crafting && <div className="pointer-events-none absolute bottom-44 right-4 z-20 hud-panel max-w-[min(280px,65vw)] !p-3 text-xs" role="log" aria-label="Ghost whispers" aria-live="polite"><span className="font-display text-primary">HAUNTED</span>{game.ghostWhispers.slice(-1).map(w => <p key={w.id} className="mt-1 italic">Ghost: {w.text}</p>)}</div>}
       {game.blastFlash > 0 && <div className="pointer-events-none absolute inset-0 bg-primary/30" />}

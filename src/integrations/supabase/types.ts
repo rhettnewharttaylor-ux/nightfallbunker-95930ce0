@@ -73,6 +73,33 @@ export type Database = {
         }
         Relationships: []
       }
+      world_chat_reads: {
+        Row: {
+          read_at: string
+          user_id: string
+          world_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          read_at: string
+          user_id: string
+          world_id: string
+        }
+        Update: {
+          read_at?: string
+          user_id?: string
+          world_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "world_chat_reads_world_id_fkey"
+            columns: ["world_id"]
+            isOneToOne: false
+            referencedRelation: "world_saves"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       world_members: {
         Row: {
           joined_at: string
@@ -191,6 +218,10 @@ export type Database = {
     Functions: {
       can_join_game_topic: { Args: { topic: string }; Returns: boolean }
       join_world: { Args: { code: string }; Returns: string }
+      mark_world_chat_read: {
+        Args: { p_message_id: string; p_world_id: string }
+        Returns: undefined
+      }
       resolve_login_name: { Args: { handle: string }; Returns: string }
       save_shared_world: {
         Args: {

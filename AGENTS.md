@@ -35,3 +35,5 @@ use the editor.
 - Keypad metadata changes go through `applyKeypadDoors` and `World.doorChanged`, keeping multiplayer lock state and terrain rendering synchronized.
 
 - Navigation rules live in `src/game/navigation.ts`; waypoint and sign data must round-trip through the shared snapshot schema so backups preserve them.
+
+- The game is built on three.js with the `3d-game` skill. Before any change to the game, its rendering or its performance, small fixes included, read that skill when it is in your skill list. Why: flicker, freezes and lag have causes that the obvious fix misses.

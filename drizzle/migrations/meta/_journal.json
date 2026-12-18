@@ -29,6 +29,13 @@
       "when": 1797513672838,
       "tag": "0003_member_shared_world_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797556764260,
+      "tag": "0004_world_chat_read_receipts",
+      "breakpoints": true
     }
   ]
 }

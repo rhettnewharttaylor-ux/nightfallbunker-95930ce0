@@ -93,7 +93,7 @@ export function applySharedState(game: Game, input: unknown) {
   Object.assign(game, values); game.dayLen = dayLen; game.nightLen = Math.round(dayLen * 80 / 140);
   applyKeypadDoors(game, keypadDoors);
   if (newWhisper && game.haunted) game.events.push("haunt:whisper", "haunt:drone");
-  game.updatePower();
+  game.updatePower(false);
   return true;
 }
 /** Shared combat checks the host's current creature and solid terrain. */

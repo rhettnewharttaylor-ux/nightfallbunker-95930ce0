@@ -544,7 +544,8 @@ export class Game {
   }
 
   /** Recomputes which electric parts touch a running generator. */
-  updatePower() {
+  updatePower(force = true) {
+    if (!force && this.powerVersion === this.world.structureVersion) return;
     this.powered = poweredNetwork(this.world, new Set());
     this.applyPoweredDoors();
     this.powerVersion = this.world.structureVersion;
@@ -558,9 +559,10 @@ export class Game {
   }
   private rebuildDefenseParts() {
     this.defenseParts = []; this.decorParts = [];
+    const shaped = new Set([TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, IRON_BARS, TORCH, ...DECORATIONS]);
     for (let i = 0; i < this.world.data.length; i++) {
       const block = this.world.data[i];
-      if (block === undefined || ![TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, IRON_BARS, TORCH, ...DECORATIONS].includes(block)) continue;
+      if (block === undefined || !shaped.has(block)) continue;
       const x = i % this.world.w, z = Math.floor(i / this.world.w) % this.world.d, y = Math.floor(i / (this.world.w * this.world.d));
       const part = { x, y, z, block, key: `${x},${y},${z}` };
       if (block === IRON_BARS || block === TORCH || DECORATIONS.includes(block)) this.decorParts.push(part);

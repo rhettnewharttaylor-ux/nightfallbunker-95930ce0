@@ -1,5 +1,5 @@
 import { DECORATIONS, decorationShape, decorationOffset } from "@/game/furniture";
-import { useRef } from "react";
+import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Game } from "@/game/sim";
@@ -8,21 +8,54 @@ import { BLOCKS, IRON_BARS, TORCH, PLANKS, STEEL, DIRT, POWER_DOOR, LAMP } from 
 
 const color = (id: number) => new THREE.Color(...(BLOCKS[id]?.color ?? [0.5, 0.5, 0.5]));
 
+type DetailBox = { position: [number, number, number]; size: [number, number, number]; color: string; glow?: boolean };
+
+const DetailBatch = memo(function DetailBatch({ boxes, geometry, material }: { boxes: DetailBox[]; geometry: THREE.BoxGeometry; material: THREE.Material }) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    if (!mesh.current) return;
+    const transform = new THREE.Object3D(), tint = new THREE.Color();
+    boxes.forEach((box, index) => {
+      transform.position.set(...box.position); transform.scale.set(...box.size); transform.updateMatrix();
+      mesh.current!.setMatrixAt(index, transform.matrix);
+      mesh.current!.setColorAt(index, tint.set(box.color));
+    });
+    mesh.current.instanceMatrix.needsUpdate = true;
+    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
+    mesh.current.computeBoundingSphere();
+  }, [boxes]);
+  return <instancedMesh ref={mesh} args={[geometry, material, boxes.length]} dispose={null} />;
+});
+
 export function WorldDetails({ game }: { game: Game }) {
-  return <>{game.decorParts.map((part) => <group key={part.key} position={[part.x + 0.5, part.y + decorationOffset(part.block, game.world.get(part.x, part.y - 1, part.z)), part.z + 0.5]}>
-    {DECORATIONS.includes(part.block) ? decorationShape(part.block).map((piece, i) => <mesh key={i} position={piece.position}>
-      <boxGeometry args={piece.size} />
-      {piece.glow ? <meshBasicMaterial color={piece.color} /> : <meshLambertMaterial color={piece.color} />}
-    </mesh>) : part.block === IRON_BARS ? <>
-      {[-0.4, 0, 0.4].map((x) => <mesh key={x} position={[x, 0.5, 0]}><boxGeometry args={[0.075, 1, 0.08]} /><meshLambertMaterial color={color(IRON_BARS)} /></mesh>)}
-      {[0.15, 0.85].map((y) => <mesh key={y} position={[0, y, 0]}><boxGeometry args={[1, 0.08, 0.08]} /><meshLambertMaterial color={color(IRON_BARS)} /></mesh>)}
-    </> : <>
-      <mesh position={[0, 0.3, 0]}><boxGeometry args={[0.13, 0.6, 0.13]} /><meshLambertMaterial color={color(PLANKS)} /></mesh>
-      <mesh position={[0, 0.67, 0]}><boxGeometry args={[0.21, 0.24, 0.21]} /><meshBasicMaterial color={color(TORCH)} /></mesh>
-      <mesh position={[0, 0.76, 0]}><boxGeometry args={[0.1, 0.14, 0.1]} /><meshBasicMaterial color={color(LAMP)} /></mesh>
-    </>}
-  </group>)}
-  {game.decorParts.filter((p) => p.block === TORCH).slice(0, 8).map((p) => <pointLight key={`light-${p.key}`} position={[p.x + 0.5, p.y + 0.8, p.z + 0.5]} color={color(TORCH)} intensity={10} distance={9} decay={1.5} />)}
+  // Batch every box by spatial chunk, retaining exact furniture shapes and colors.
+  const batches = useMemo(() => {
+    const groups = new Map<string, DetailBox[]>();
+    for (const part of game.decorParts) {
+      const pieces: DetailBox[] = DECORATIONS.includes(part.block) ? decorationShape(part.block) : part.block === IRON_BARS ? [
+        ...[-.4, 0, .4].map(x => ({ position: [x, .5, 0] as [number, number, number], size: [.075, 1, .08] as [number, number, number], color: color(IRON_BARS).getStyle() })),
+        ...[.15, .85].map(y => ({ position: [0, y, 0] as [number, number, number], size: [1, .08, .08] as [number, number, number], color: color(IRON_BARS).getStyle() })),
+      ] : [
+        { position: [0, .3, 0], size: [.13, .6, .13], color: color(PLANKS).getStyle() },
+        { position: [0, .67, 0], size: [.21, .24, .21], color: color(TORCH).getStyle(), glow: true },
+        { position: [0, .76, 0], size: [.1, .14, .1], color: color(LAMP).getStyle(), glow: true },
+      ];
+      const offset = decorationOffset(part.block, game.world.get(part.x, part.y - 1, part.z));
+      for (const piece of pieces) {
+        const key = `${Math.floor(part.x / 32)},${Math.floor(part.z / 32)},${piece.glow ? "glow" : "lit"}`;
+        let group = groups.get(key); if (!group) { group = []; groups.set(key, group); }
+        group.push({ ...piece, position: [part.x + .5 + piece.position[0], part.y + offset + piece.position[1], part.z + .5 + piece.position[2]] });
+      }
+    }
+    return [...groups];
+  }, [game.decorParts, game.world]);
+  const geometry = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+  const lit = useMemo(() => new THREE.MeshLambertMaterial(), []);
+  const glow = useMemo(() => new THREE.MeshBasicMaterial(), []);
+  // The shared resources are owned here, not by each instance batch.
+  useLayoutEffect(() => () => { geometry.dispose(); lit.dispose(); glow.dispose(); }, [geometry, lit, glow]);
+  return <>{batches.map(([key, boxes]) => <DetailBatch key={key} boxes={boxes} geometry={geometry} material={key.endsWith("glow") ? glow : lit} />)}
+    {game.decorParts.filter(p => p.block === TORCH).slice(0, 8).map(p => <pointLight key={`light-${p.key}`} position={[p.x + .5, p.y + .8, p.z + .5]} color={color(TORCH)} intensity={10} distance={9} decay={1.5} />)}
   </>;
 }
 

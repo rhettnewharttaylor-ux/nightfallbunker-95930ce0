@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Game } from "@/game/sim";
 import { stepHaunting, hauntedLight } from "@/game/haunted";
 import { snapshotGame, restoreGame } from "@/game/saves";
@@ -24,10 +24,11 @@ describe("Haunted Mode", () => {
     expect(copy.haunted).toBe(true);expect(copy.hauntedFlicker).toBe(false);
     const {haunted,hauntedFlicker,...legacy}=saved;restoreGame(copy,legacy);expect(copy.haunted).toBe(false);
   });
-  it("shares the host's mode and blocks follower changes", () => {
+  it("shares the host's mode and forwards follower changes", () => {
     const host=new Game();host.start(42,{haunted:true});const guest=new Game();guest.start(42);guest.netRole="follower";
     expect(applySharedState(guest,sharedState(host))).toBe(true);expect(guest.haunted).toBe(true);
-    expect(guest.setHaunted(false)).toBe(false);expect(guest.haunted).toBe(true);
+    const action = vi.fn(); guest.onNetAction = action;
+    expect(guest.setHaunted(false)).toBe(true); expect(action).toHaveBeenCalledWith({ type: "haunted", on: false }); expect(guest.haunted).toBe(true);
   });
   it("keeps flickering gentle and allows completely steady lights", () => {
     for(let t=0;t<100;t+=.1){expect(hauntedLight(t,true,true)).toBeGreaterThanOrEqual(.78);expect(hauntedLight(t,true,true)).toBeLessThanOrEqual(1);}

@@ -30,9 +30,15 @@ export function Terrain({ world, texture, time, onReady, showBarriers = () => fa
   useEffect(() => () => { for (const chunk of chunks) { chunk.solid.dispose(); chunk.water.dispose(); chunk.glass.dispose(); chunk.barrier.dispose(); } }, [chunks]);
   useEffect(() => () => { solid.dispose(); water.dispose(); glass.dispose(); }, [solid, water, glass]);
   useEffect(() => () => barrierMaterial.dispose(), [barrierMaterial]);
-  useFrame(() => {
+  useFrame(({ camera }) => {
+    const started = performance.now();
+    const pending = chunks.filter(chunk => chunk.version !== (world.chunkVersions.get(chunk.key) ?? 0));
+    pending.sort((a, b) => Math.hypot(a.bounds.x + TERRAIN_CHUNK / 2 - camera.position.x, a.bounds.z + TERRAIN_CHUNK / 2 - camera.position.z) - Math.hypot(b.bounds.x + TERRAIN_CHUNK / 2 - camera.position.x, b.bounds.z + TERRAIN_CHUNK / 2 - camera.position.z));
+    let rebuilt = 0;
     if (barriers.current) barriers.current.visible = showBarriers();
-    for (const chunk of chunks) {
+    for (const chunk of pending) {
+      if (rebuilt >= 2 || (rebuilt > 0 && performance.now() - started > 6)) break;
+      rebuilt++;
       const version = world.chunkVersions.get(chunk.key) ?? 0;
       if (chunk.version === version) continue;
       chunk.version = version;
@@ -43,7 +49,7 @@ export function Terrain({ world, texture, time, onReady, showBarriers = () => fa
       const edges = new THREE.EdgesGeometry(mesh); chunk.barrier.copy(edges); mesh.dispose(); edges.dispose();
     }
     water.opacity = 0.66 + Math.sin(time() * 1.5) * 0.04;
-    if (!ready.current && chunks.some((chunk) => (chunk.solid.index?.count ?? 0) > 0)) { ready.current = true; onReady(); }
+    if (!ready.current && chunks.every((chunk) => chunk.version >= 0) && chunks.some((chunk) => (chunk.solid.index?.count ?? 0) > 0)) { ready.current = true; onReady(); }
   });
   return <>{chunks.map((chunk) => <group key={chunk.key}>
     <mesh geometry={chunk.solid} material={solid} />
