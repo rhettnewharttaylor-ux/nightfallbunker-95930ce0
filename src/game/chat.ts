@@ -15,5 +15,9 @@ export function readersOfMessage(message: ChatMessage, receipts: ChatRead[]) {
   return receipts.filter(r => r.user_id !== message.user_id && Date.parse(r.read_at) >= Date.parse(message.created_at)).length;
 }
 export function activeTypers(entries: { id: string; name: string; typing: boolean; expiresAt: number }[], playerId: string, now: number) {
-  return entries.filter(p => p.id !== playerId && p.typing && p.expiresAt > now).map(p => p.name.slice(0, 40));
+  const players = new Map<string, string>();
+  for (const p of entries) {
+    if (p.id !== playerId && p.typing && p.expiresAt > now) players.set(p.id, p.name.slice(0, 40));
+  }
+  return [...players.values()];
 }

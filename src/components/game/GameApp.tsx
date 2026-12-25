@@ -43,10 +43,8 @@ export default function GameApp() {
   const onChatTyping = useCallback((typing: boolean) => {
     typingRef.current = typing; game.clearInput();
     if (typing) { game.paused = true; document.exitPointerLock(); }
-    else game.paused = overlayRef.current.account || overlayRef.current.inventory;
+    else game.paused = overlayRef.current.account || overlayRef.current.inventory || overlayRef.current.menu || overlayRef.current.crafting;
   }, [game]);
-  const overlayRef = useRef({ account, inventory });
-  overlayRef.current = { account, inventory };
   const wrap = useRef<HTMLDivElement>(null);
   const performanceDisplay = useRef<HTMLDivElement>(null);
   const [showStats, setShowStats] = useState(false);
@@ -58,6 +56,8 @@ export default function GameApp() {
   const [fps, setFps] = useState(0);
   const [touch, setTouch] = useState(false);
   const [menu, setMenu] = useState(false);
+  const overlayRef = useRef({ account, inventory, menu, crafting });
+  overlayRef.current = { account, inventory, menu, crafting };
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState("");
   const [codeNotice, setCodeNotice] = useState("");

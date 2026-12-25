@@ -5,7 +5,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { MessageSquare, Send, X, Bell, BellOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { CHAT_MAX_LENGTH, canSendChat, chatBodySchema, isUnreadMessage, readersOfMessage, activeTypers, type ChatMessage } from "@/game/chat";
+import { CHAT_MAX_LENGTH, canSendChat, chatBodySchema, isUnreadMessage, readersOfMessage, activeTypers } from "@/game/chat";
 import { playEvent, unlockAudio } from "./audio";
 
 const messagesQuery = (worldId: string) => queryOptions({
@@ -33,7 +33,7 @@ function ChatPanel({ worldId, playerId, name, active = true, onTyping, whispers 
   const { data } = useSuspenseQuery(messagesQuery(worldId));
   const { data: receipts } = useSuspenseQuery(readsQuery(worldId));
   const readAt = receipts.find(r => r.user_id === playerId)?.read_at;
-  const { data: unread = 0 } = useQuery({
+  const { data: unread = 0, isError: unreadError } = useQuery({
     queryKey: ["world-chat-unread", worldId, playerId, readAt ?? null],
     queryFn: async () => {
       let query = supabase.from("world_messages").select("id", { count: "exact", head: true }).eq("world_id", worldId).neq("user_id", playerId);
@@ -52,7 +52,7 @@ function ChatPanel({ worldId, playerId, name, active = true, onTyping, whispers 
   const viewing = open && active && focused;
   const sendTyping = (value: boolean) => {
     const now = Date.now();
-    if (value === typing.current && value && now - lastTyping.current < 1000) return;
+    if (value === typing.current && (!value || now - lastTyping.current < 1000)) return;
     typing.current = value; lastTyping.current = now;
     void channel.current?.track({ name: name.slice(0, 40), typing: value, expiresAt: now + 5000 });
   };
@@ -100,7 +100,8 @@ function ChatPanel({ worldId, playerId, name, active = true, onTyping, whispers 
     const presence = supabase.channel(`chat:${worldId}`, { config: { private: true, presence: { key: playerId } } });
     const updateTypers = () => {
       const entries = Object.entries(presence.presenceState<{ name: string; typing: boolean; expiresAt: number }>()).flatMap(([id, values]) => values.filter(v => typeof v.name === "string" && typeof v.expiresAt === "number").map(v => ({ id, name: v.name, typing: v.typing === true, expiresAt: v.expiresAt })));
-      setTypers(activeTypers(entries, playerId, Date.now()));
+      const next = activeTypers(entries, playerId, Date.now());
+      setTypers(previous => previous.length === next.length && previous.every((value, i) => value === next[i]) ? previous : next);
     };
     presence.on("presence", { event: "sync" }, updateTypers).subscribe(status => { if (status === "SUBSCRIBED") void presence.track({ name: name.slice(0, 40), typing: false, expiresAt: 0 }); });
     channel.current = presence;
@@ -109,9 +110,10 @@ function ChatPanel({ worldId, playerId, name, active = true, onTyping, whispers 
   }, [worldId, playerId, name, client, onTyping]);
   const close = () => { sendTyping(false); onTyping(false); setOpen(false); };
   return <div className={`${active ? "" : "hidden"} absolute bottom-32 left-4 z-40 w-[min(340px,calc(100vw-32px))]`} onMouseDown={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>
-    {!open ? <Button size="sm" aria-label={unread ? `Chat, ${unread} unread messages` : "Chat"} className="bg-hud text-hud-ink border border-hud-track" onClick={() => { unlockAudio(); setOpen(true); }}><MessageSquare size={16} />Chat {unread > 0 && <span className="rounded-full bg-primary px-2 text-primary-foreground" aria-live="polite">{unread} new</span>}</Button> : <section className="hud-panel !p-3" aria-label="World chat">
+    {!open ? <Button size="sm" aria-label={unread ? `Chat, ${unread} unread messages` : "Chat"} aria-keyshortcuts="T" title="Press T to open chat while playing" className="bg-hud text-hud-ink border border-hud-track" onClick={() => { unlockAudio(); setOpen(true); }}><MessageSquare size={16} />Chat (T) {unread > 0 && <span className="rounded-full bg-primary px-2 text-primary-foreground" aria-live="polite">{unread} new</span>}</Button> : <section className="hud-panel !p-3" aria-label="World chat">
       <header className="mb-2 flex items-center justify-between gap-2"><h2 className="font-display text-sm">World chat</h2><div className="flex"><Button size="icon" variant="ghost" aria-label={chimes ? "Mute chat chimes" : "Enable chat chimes"} onClick={() => { unlockAudio(); setChimes(!chimes); }}>{chimes ? <Bell size={15} /> : <BellOff size={15} />}</Button><Button size="icon" variant="ghost" aria-label="Close chat" onClick={close}><X size={16} /></Button></div></header>
       {!connected && <p role="status" className="mb-2 text-xs">Reconnecting chat…</p>}
+      {unreadError && <p role="status" className="mb-2 text-xs">Unread count unavailable. Your messages are still shown below.</p>}
       <div role="log" aria-label="Chat messages" aria-live="polite" className="max-h-[min(220px,30dvh)] space-y-2 overflow-y-auto text-sm select-text">
         {data.length === 0 && <p className="text-hud-ink/60">No messages yet.</p>}
         {data.map(m => <p key={m.id} className="break-words"><span className={m.user_id === playerId ? "text-primary font-semibold" : "text-hud-ink font-semibold"}>{m.sender_name}</span><span className="text-hud-ink/50"> · {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span><br />{m.body}<span className="mt-0.5 block text-[10px] text-hud-ink/60">{m.user_id === playerId ? (readersOfMessage(m, receipts) > 0 ? `Read by ${readersOfMessage(m, receipts)}` : "Unread") : isUnreadMessage(m, playerId, readAt) ? "New · unread" : "Read"}</span></p>)}

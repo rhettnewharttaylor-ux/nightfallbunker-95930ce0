@@ -12,7 +12,7 @@
 
 - [x] Fix save failures with automatic recovery and add one-click JSON world export/restore.
 - [x] Add stealth code entry and confetti for the `nightfall` code.
-- [ ] Add Haunted Mode. Settings, saved mode state, cosmetic ruins, harmless apparitions, light dips and ghost whispers added; verification in progress.
+- [x] Add Haunted Mode. Settings, saved mode state, cosmetic ruins, harmless apparitions, light dips and ghost whispers added; rules and browser controls verified. Sound quality still needs a real-device check.
 - [ ] Add remote player controls.
 - [ ] Add Ghost / Appear Offline.
 - [ ] Add customizable animal bomb sizes.
@@ -34,7 +34,7 @@
 - [ ] Add player armor and equipment.
 - [ ] Add waypoints, signs, and world export/import. Local pin/sign controls and save round-trip are added and unit-tested; map markers, readable in-world signs, multiplayer sync, and browser verification remain.
 - [ ] Add dynamic audio and footsteps.
-- [ ] Polish multiplayer chat.
+- [x] Polish multiplayer chat with incoming chimes, typing indicators, unread counts and shared read receipts.
 
 ## Furniture and flowers
 - [x] Add shaped tables, end tables, chairs, sofas, TVs, nightstands and pool chairs.
@@ -52,6 +52,6 @@
 - [ ] Add a performance readout and verify gameplay, rendering, and regression tests.
 
 ## Chat improvements
-- [ ] Keep chat listening while closed and show new-message chimes and unread badges.
-- [ ] Show live typing indicators and persist read/unread progress per world member.
-- [ ] Test message notifications and reading behavior.
+- [x] Keep chat listening while closed and show new-message chimes and unread badges.
+- [x] Show live typing indicators and persist read/unread progress per world member.
+- [x] Test message notifications and reading behavior. Live two-player typing, delivery, unread counts and read receipts passed; chime dispatch and muting passed automated tests. Audible quality needs a real-device check.
