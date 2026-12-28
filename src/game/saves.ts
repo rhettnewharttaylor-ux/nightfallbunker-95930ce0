@@ -9,6 +9,8 @@ const position = { x: number, y: number, z: number };
 const mobSize = z.enum(["mini", "normal", "giant", "colossal"]);
 const bunker = z.object({ ...position, entrance: z.tuple([number, number, number]), hidden: z.boolean(), variant: z.enum(["entry", "store", "deep"]).optional(), vents: z.boolean().optional() });
 const snapshotFields = z.object({
+  dimension: z.enum(["overworld", "nether"]).default("overworld"), dimensionEpoch: count.default(0),
+  portal: z.tuple([count.max(255), count.max(H - 5), count.max(255)]).nullable().default(null),
   version: z.literal(1), seed: number.int().nonnegative().max(0xffffffff), size: z.enum(["small", "medium", "large", "huge", "colossal"]),
   dayLen: number.min(30).max(1000),
   blocks: z.array(z.tuple([count.refine((id) => id === 0 || Boolean(BLOCKS[id]) || RETIRED_ENERGY_BLOCKS.has(id), "Unknown block").transform((id) => RETIRED_ENERGY_BLOCKS.has(id) ? AIR : id), count.positive()])).max(256 * 256 * H),
@@ -51,11 +53,19 @@ export const personalProgressSchema = snapshotFields.pick({
   digMode: true, buildMode: true, sandbox: true, infinite: true, invincible: true, instantDig: true, creative: true,
   extendedSandbox: true, flight: true, invisible: true, radar: true, mini: true, mirror: true, mobLoadout: true, keypadPin: true,
 });
+export const dimensionSnapshotSchema = snapshotFields.pick({
+  blocks: true, waterFlow: true, bunkers: true, keypadDoors: true, signs: true, waypoints: true,
+  zombies: true, animals: true, fish: true, bombs: true, mobCharges: true, decoys: true, portal: true,
+});
+export type DimensionSnapshot = z.infer<typeof dimensionSnapshotSchema>;
 export const snapshotSchema = snapshotFields.extend({
+  realms: z.object({ overworld: dimensionSnapshotSchema.optional(), nether: dimensionSnapshotSchema.optional() }).default({}),
   playerProgress: z.record(z.string().uuid(), personalProgressSchema).default({}),
 }).superRefine((s, ctx) => {
   const width = MAP_SIZES[s.size];
   if (s.blocks.reduce((sum, [, n]) => sum + n, 0) !== width * width * H) ctx.addIssue({ code: "custom", message: "Incomplete world terrain" });
+  for (const realm of Object.values(s.realms)) if (realm && realm.blocks.reduce((sum, [, n]) => sum + n, 0) !== width * width * H) ctx.addIssue({ code: "custom", message: "Incomplete dimension terrain" });
+  if (s.dimension === "nether" && !s.realms.overworld) ctx.addIssue({ code: "custom", message: "Missing return world" });
   if (new Set(s.hotbar).size !== HOTBAR_SLOTS) ctx.addIssue({ code: "custom", message: "Duplicate hotbar items" });
   if (!s.extendedSandbox && (s.flight || s.invisible || s.radar || s.mini || s.mirror)) ctx.addIssue({ code: "custom", message: "Extended tools not unlocked" });
 });
@@ -71,6 +81,7 @@ export function snapshotGame(g: Game): WorldSnapshot {
     else blocks.push([block, 1]);
   }
   return snapshotSchema.parse({
+    dimension: g.dimension, dimensionEpoch: g.dimensionEpoch, portal: g.portal, realms: g.realms,
     version: 1, size, playerProgress: g.playerProgress, seed: g.seed, dayLen: g.dayLen, blocks, bunkers: g.world.bunkers,
     fish: g.fish, waterFlow: [...g.world.waterLevels], keypadDoors: [...g.world.keypadDoors], keypadPin: g.keypadPin,
     signs: [...g.world.signs], waypoints: g.waypoints,

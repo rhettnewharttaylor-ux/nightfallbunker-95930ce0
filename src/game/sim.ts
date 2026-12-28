@@ -1,3 +1,4 @@
+import { buildPortal, travelDimension, stepPortal } from "./nether";
 import { stepHaunting, type Apparition, type GhostWhisper } from "./haunted";
 import { DECORATIONS, FURNITURE, FLOWERS, POTS, FLOWERPOT, pottedFlower } from "./furniture";
 // Game rules and simulation. Plain TypeScript; the scene only draws this state.
@@ -6,7 +7,7 @@ import type { waypointSchema } from "./navigation";
 import { poweredNetwork } from "./power";
 import type { SharedAction, SharedPlayer } from "./multiplayer";
 import { clearShot, enclosedRoom, hordeQuota, hordeSpeed, SLEEP_SAFE_RADIUS, TURRET_DAMAGE, TURRET_INTERVAL } from "./defense";
-import { World, W, D, AIR, GRASS, DIRT, STONE, LOG, LEAVES, PLANKS, BRICK, ORE, STEEL, BLOCKS, raycast, WATER, LAVA, DOOR, SPIKES, LAMP, BIRCH, SEA, LADDER, VENT, BLAST_DOOR, CONCRETE, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, GLASS, STONE_BRICKS, IRON_BARS, TORCH, SAND, BARRIER, KEYPAD_DOOR, SPONGE, SIGN, setMapSize, MAP_SIZES, type MapSize } from "./world";
+import { World, W, D, AIR, GRASS, DIRT, STONE, LOG, LEAVES, PLANKS, BRICK, ORE, STEEL, BLOCKS, raycast, WATER, LAVA, DOOR, SPIKES, LAMP, BIRCH, SEA, LADDER, VENT, BLAST_DOOR, CONCRETE, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, GLASS, STONE_BRICKS, IRON_BARS, TORCH, SAND, BARRIER, KEYPAD_DOOR, SPONGE, SIGN, NETHERRACK, OBSIDIAN, DIAMOND, NETHERITE, GLOWSTONE, setMapSize, MAP_SIZES, type MapSize } from "./world";
 export type WorldSettings = { seed: string; size: MapSize; dayLen: number; creative?: boolean; haunted?: boolean };
 
 export const DAY_LEN = 140, NIGHT_LEN = 80, CYCLE = DAY_LEN + NIGHT_LEN;
@@ -15,13 +16,14 @@ const AIR_MAX = 10, PLACE_REPEAT = 0.25, SAFE_FALL_SPEED = 13, FALL_DMG = 7, DRO
 const PW = 0.3, PH = 1.75, EYE = 1.6;
 
 export const BANDAGE = 100, PICKAXE = 101, SWORD = 102, BOMB = 103, MOB_BOMB = 104, WATER_VACUUM = 105;
-export const HOTBAR = [DIRT, PLANKS, STONE, BRICK, STEEL, LOG, DOOR, SPIKES, LAMP, LADDER, VENT, BLAST_DOOR, CONCRETE, BOMB, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, WATER, LAVA, SAND, GLASS, STONE_BRICKS, IRON_BARS, TORCH, MOB_BOMB, WATER_VACUUM, BARRIER, KEYPAD_DOOR, SPONGE, SIGN, ...DECORATIONS];
+export const HOTBAR = [DIRT, PLANKS, STONE, BRICK, STEEL, LOG, DOOR, SPIKES, LAMP, LADDER, VENT, BLAST_DOOR, CONCRETE, BOMB, GENERATOR, WIRE, POWER_LAMP, POWER_DOOR, SHOCK_FENCE, TURRET, WOOD_BARRICADE, STEEL_BARRICADE, BED, WATER, LAVA, SAND, GLASS, STONE_BRICKS, IRON_BARS, TORCH, MOB_BOMB, WATER_VACUUM, BARRIER, KEYPAD_DOOR, SPONGE, SIGN, NETHERRACK, OBSIDIAN, DIAMOND, NETHERITE, GLOWSTONE, ...DECORATIONS];
 export const HOTBAR_SLOTS = 10;
 export const ITEM_NAMES: Record<number, string> = { [BANDAGE]: "Bandage", [PICKAXE]: "Pickaxe", [SWORD]: "Sword", [LEAVES]: "Fiber", [BOMB]: "Clearing bomb", [MOB_BOMB]: "Mob charge", [WATER_VACUUM]: "Water vacuum" };
 export const itemName = (i: number) => ITEM_NAMES[i] ?? BLOCKS[i]?.name ?? "?";
 
 export type Recipe = { id: string; label: string; out: number; qty: number; cost: [number, number][]; tool?: boolean; hint: string };
 export const RECIPES: Recipe[] = [
+  { id: "obsidian", label: "Obsidian ×4", out: OBSIDIAN, qty: 4, cost: [[STONE, 4], [WATER, 1], [LAVA, 1]], hint: "Cool lava with water. A Nether portal needs 14 obsidian." },
   ...FURNITURE.map((out): Recipe => ({ id: `furniture-${out}`, label: itemName(out), out, qty: 1, cost: [[PLANKS, 4], [LEAVES, 2]], hint: "Shaped furniture for your bunker. Place adjoining pieces to furnish a room." })),
   { id: "flowerpot", label: "Flowerpot", out: FLOWERPOT, qty: 1, cost: [[BRICK, 3]], hint: "Place it, then aim at it and place a flower to plant it." },
   { id: "water-vacuum", label: "Water vacuum", out: WATER_VACUUM, qty: 1, cost: [[STEEL, 2], [ORE, 3]], hint: "Reusable water-removal tool." },
@@ -82,6 +84,13 @@ type Body = { x: number; y: number; z: number; vy: number; ground: boolean };
 
 export class Game {
   world = new World();
+  dimension: "overworld" | "nether" = "overworld";
+  dimensionEpoch = 0;
+  portal: [number, number, number] | null = null;
+  realms: { overworld?: import("./saves").DimensionSnapshot; nether?: import("./saves").DimensionSnapshot } = {};
+  portalTime = 0; portalCooldown = 0;
+  buildNetherPortal() { return buildPortal(this); }
+  travelPortal() { return travelDimension(this); }
   waypoints: z.infer<typeof waypointSchema>[] = [];
   status: "title" | "playing" | "dead" = "title";
   paused = false;
@@ -290,7 +299,7 @@ export class Game {
     setMapSize(MAP_SIZES[opts.size ?? "small"]);
     this.dayLen = opts.dayLen ?? DAY_LEN; this.nightLen = Math.round(this.dayLen * (NIGHT_LEN / DAY_LEN));
     const n = typeof seed === "number" ? seed : /^\d+$/.test(seed.trim()) ? Number(seed) : [...seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7) >>> 0;
-    this.seed = n;
+    this.seed = n; this.dimension = "overworld"; this.dimensionEpoch = 0; this.portal = null; this.realms = {}; this.portalTime = 0; this.portalCooldown = 0;
     this.world.generate(n);
     this.playerProgress = {};
     this.haunted = !!opts.haunted; this.hauntedFlicker = true;
@@ -316,10 +325,11 @@ export class Game {
     this.toast("Day 1 — gather wood and stone, then seal yourself in before dark.");
   }
 
-  get isNight() { return this.time % this.cycle >= this.dayLen; }
+  get isNight() { return this.dimension === "nether" || this.time % this.cycle >= this.dayLen; }
   get phaseLeft() { const t = this.time % this.cycle; return t < this.dayLen ? this.dayLen - t : this.cycle - t; }
   /** 0 = noon light, 1 = full night */
   get darkness() {
+    if (this.dimension === "nether") return 0.8;
     const t = this.time % this.cycle;
     if (t < this.dayLen - 15) return t < 10 ? 1 - t / 10 : 0;
     if (t < this.dayLen) return (t - (this.dayLen - 15)) / 15;
@@ -575,6 +585,7 @@ export class Game {
   /** All controls share the same safety check; sleeping never clears a nearby horde. */
   sleep() {
     if (this.status !== "playing") return false;
+    if (this.dimension === "nether") { this.toast("There is no dawn in the Nether"); return false; }
     if (this.netRole === "follower") { this.toast("Ask the host to sleep until dawn"); return false; }
     this.updatePower();
     const cot = this.defenseParts.find((part) => part.block === BED && Math.hypot(part.x + 0.5 - this.p.x, part.y - this.p.y, part.z + 0.5 - this.p.z) <= 3);
@@ -644,6 +655,7 @@ export class Game {
     const playerActive = this.status === "playing" && !this.paused;
     if (!playerActive && this.netRole !== "host") return;
     if (this.netRole !== "follower" && (playerActive || this.netRole === "host")) stepHaunting(this, dt);
+    if (playerActive) stepPortal(this, dt);
     const p = this.p;
     if (this.netRole !== "follower") {
     this.world.stepWater(dt); this.updateFish(dt);

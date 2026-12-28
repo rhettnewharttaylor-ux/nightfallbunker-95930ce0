@@ -1,3 +1,4 @@
+import { nearPortal, portalIntact } from "@/game/nether";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Scene } from "./Scene";
@@ -257,8 +258,8 @@ export default function GameApp() {
           <div className="pointer-events-none absolute left-4 right-4 top-4 flex items-start justify-between gap-4">
             <div className="hud-panel w-56 max-w-full">
               <div className="flex items-center justify-between font-display text-xs">
-                <span>{night ? `NIGHT ${game.day}` : `DAY ${game.day}`}</span>
-                <span className={night ? "text-destructive" : "text-primary"}>{night ? "Dawn in" : "Dusk in"} {fmt(game.phaseLeft)}</span>
+                <span>{game.dimension === "nether" ? "NETHER" : night ? `NIGHT ${game.day}` : `DAY ${game.day}`}</span>
+                <span className={night ? "text-destructive" : "text-primary"}>{game.dimension === "nether" ? "No daylight" : `${night ? "Dawn in" : "Dusk in"} ${fmt(game.phaseLeft)}`}</span>
               </div>
               <div className="mt-2 h-2 w-full bg-hud-track">
                 <div className="h-full bg-health transition-all" style={{ width: `${p.health}%` }} />
@@ -328,6 +329,12 @@ export default function GameApp() {
               <Button className="btn-ghost w-full" onClick={() => setMenuView("help")}>How to play</Button>
               <Button className="btn-ghost w-full" onClick={() => setMenuView("settings")}>Settings</Button>
               <Button className="btn-ghost w-full" onClick={() => setMenuView("map")}>Map</Button>
+              <div className="border border-hud-track p-3 text-left text-xs space-y-2">
+                <p className="font-display">{game.dimension === "nether" ? "Nether" : "Overworld"} portal</p>
+                <p>Build an obsidian portal on flat, empty ground. Approach it, then travel. In multiplayer the whole group travels together.</p>
+                <Button className="btn-ghost w-full" disabled={portalIntact(game)} onClick={() => game.buildNetherPortal()}>Build Nether portal (14 obsidian)</Button>
+                <Button className="btn-primary w-full" disabled={!nearPortal(game) || game.portalCooldown > 0} onClick={() => { if (game.travelPortal()) resume(); }}>{game.dimension === "nether" ? "Return to Overworld" : "Travel to Nether"}</Button>
+              </div>
               <Button className="btn-ghost w-full" onClick={openInventory}>Inventory (F)</Button>
               <Button className="btn-ghost w-full" onClick={() => { if (game.sleep()) { setSleepError(""); resume(); } else setSleepError(game.toasts.at(-1)?.text ?? "Cannot sleep yet"); }}>Sleep until dawn</Button>
               {sleepError && <p role="status" className="text-sm text-primary">{sleepError}</p>}

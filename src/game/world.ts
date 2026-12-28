@@ -23,6 +23,7 @@ export const TURRET = 27, WOOD_BARRICADE = 28, STEEL_BARRICADE = 29, BED = 30;
 export const GLASS = 31, STONE_BRICKS = 32, IRON_BARS = 33, TORCH = 34;
 export const BARRIER = 35, KEYPAD_DOOR = 36, SPONGE = 37, SIGN = 40;
 /** Reserved IDs from removed energy items; accepted only when migrating old saves. */
+export const NETHERRACK = 55, OBSIDIAN = 56, DIAMOND = 57, NETHERITE = 58, GLOWSTONE = 59;
 export const RETIRED_ENERGY_BLOCKS = new Set([38, 39]);
 /** Blocks you can walk through. */
 export const PASSABLE = new Set([AIR, WATER, LAVA, SPIKES, LADDER, SHRUB, SHOCK_FENCE, BED, TORCH, ...DECORATIONS]);
@@ -41,7 +42,7 @@ export const BLOCKS: Record<number, { name: string; color: [number, number, numb
   [ORE]: { name: "Scrap ore", color: [0.62, 0.55, 0.45], hardness: 2, hp: 6 },
   [STEEL]: { name: "Steel plate", color: [0.62, 0.68, 0.74], hardness: 4, hp: 22 },
   [WATER]: { name: "Water", color: [0.2, 0.42, 0.75], hardness: 0.5, hp: 99 },
-  [LAVA]: { name: "Lava", color: [1.0, 0.45, 0.08], hardness: 0.5, hp: 99 },
+  [LAVA]: { name: "Lava", color: [1.0, 0.18, 0.035], hardness: 0.5, hp: 99 },
   [SAND]: { name: "Sand", color: [0.86, 0.8, 0.56], hardness: 0.5, hp: 1.2 },
   [DOOR]: { name: "Bunker door", color: [0.35, 0.4, 0.45], hardness: 3, hp: 30 },
   [SPIKES]: { name: "Spike trap", color: [0.3, 0.27, 0.25], hardness: 0.8, hp: 99 },
@@ -82,6 +83,11 @@ export const BLOCKS: Record<number, { name: string; color: [number, number, numb
   [POTTED_POPPY]: { name: "Potted poppy", color: [0.9, 0.3, 0.27], hardness: 0.8, hp: 3 },
   [POTTED_DANDELION]: { name: "Potted dandelion", color: [0.96, 0.83, 0.34], hardness: 0.8, hp: 3 },
   [POTTED_ORCHID]: { name: "Potted blue orchid", color: [0.45, 0.62, 0.87], hardness: 0.8, hp: 3 },
+  [NETHERRACK]: { name: "Netherrack", color: [0.55, 0.16, 0.14], hardness: 0.6, hp: 3 },
+  [OBSIDIAN]: { name: "Obsidian", color: [0.17, 0.10, 0.24], hardness: 5, hp: 90 },
+  [DIAMOND]: { name: "Diamond", color: [0.18, 0.88, 0.85], hardness: 3, hp: 16 },
+  [NETHERITE]: { name: "Netherite", color: [0.27, 0.22, 0.23], hardness: 6, hp: 120 },
+  [GLOWSTONE]: { name: "Glowstone", color: [1, 0.72, 0.25], hardness: 0.5, hp: 3 },
   [SPONGE]: { name: "Sponge", color: [0.94, 0.82, 0.27], hardness: 0.5, hp: 3 },
 };
 
@@ -107,6 +113,7 @@ export class World {
   private waterQueue = new Set<number>();
   private generating = false;
   private waterTime = 0;
+  private fluidTick = 0;
   bunkers: { x: number; y: number; z: number; entrance: [number, number, number]; hidden: boolean; variant?: "entry" | "store" | "deep" | undefined; vents?: boolean | undefined }[] = [];
   poweredDoors = new Set<string>();
   keypadDoors = new Map<string, { pin: string; open: boolean }>();
@@ -122,7 +129,7 @@ export class World {
     const i = this.idx(x, y, z);
     if (this.data[i] === b) {
       // Placing collected water into flowing water creates a settled source.
-      if (b === WATER && this.waterLevels.delete(i)) { this.waterQueue.add(i); this.onEdit?.(x, y, z, b); }
+      if (FLUID.has(b) && this.waterLevels.delete(i)) { this.waterQueue.add(i); this.onEdit?.(x, y, z, b); }
       return;
     }
     const old = this.data[i];
@@ -143,9 +150,9 @@ export class World {
       if (this.inBounds(x + dx, y, z + dz)) this.chunkVersions.set(`${Math.floor((x + dx) / TERRAIN_CHUNK)},${Math.floor((z + dz) / TERRAIN_CHUNK)}`, this.version);
     }
     if (!this.generating) {
-      if (b === WATER) this.waterQueue.add(i);
+      if (FLUID.has(b)) this.waterQueue.add(i);
       for (const [dx, dy, dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]] as const) {
-        if (this.get(x + dx, y + dy, z + dz) === WATER) this.waterQueue.add(this.idx(x + dx, y + dy, z + dz));
+        if (FLUID.has(this.get(x + dx, y + dy, z + dz))) this.waterQueue.add(this.idx(x + dx, y + dy, z + dz));
       }
     }
     this.onEdit?.(x, y, z, b);
@@ -173,7 +180,7 @@ export class World {
     this.sponges.clear();
     for (let i = 0; i < this.data.length; i++) if (this.data[i] === SPONGE) this.sponges.add(i);
     for (let i = 0; i < this.data.length; i++) {
-      if (this.data[i] !== WATER) continue;
+      if (!FLUID.has(this.data[i] ?? AIR)) continue;
       const x = i % this.w, z = Math.floor(i / this.w) % this.d, y = Math.floor(i / (this.w * this.d));
       if (this.waterLevels.has(i) || this.get(x, y - 1, z) === AIR || [[1,0],[-1,0],[0,1],[0,-1]].some(([dx, dz]) => dx !== undefined && dz !== undefined && this.inBounds(x + dx, y, z + dz) && this.get(x + dx, y, z + dz) === AIR)) this.waterQueue.add(i);
     }
@@ -200,38 +207,43 @@ export class World {
   stepWater(dt: number) {
     this.waterTime += dt;
     if (this.waterTime < 0.15) return;
-    this.waterTime = 0;
+    this.waterTime = 0; this.fluidTick++;
     const batch: number[] = [];
-    for (const i of this.waterQueue) { batch.push(i); if (batch.length === 96) break; }
+    for (const i of this.waterQueue) { if (this.data[i] === LAVA && this.fluidTick % 3 !== 0) continue; batch.push(i); if (batch.length === 96) break; }
     for (const i of batch) {
       this.waterQueue.delete(i);
-      if (this.data[i] !== WATER) continue;
+      const fluid = this.data[i] ?? AIR;
+      if (!FLUID.has(fluid)) continue;
+      const reach = fluid === LAVA ? 3 : WATER_REACH;
       const x = i % this.w, z = Math.floor(i / this.w) % this.d, y = Math.floor(i / (this.w * this.d));
-      if (this.spongeNear(x, y, z)) { this.set(x, y, z, AIR); continue; }
+      if (fluid === LAVA && [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].some(([dx,dy,dz]) => this.get(x + (dx ?? 0), y + (dy ?? 0), z + (dz ?? 0)) === WATER)) {
+        this.set(x, y, z, this.waterLevels.has(i) ? STONE : OBSIDIAN); continue;
+      }
+      if (fluid === WATER && this.spongeNear(x, y, z)) { this.set(x, y, z, AIR); continue; }
       let level = this.waterLevels.get(i) ?? 0;
       if (level > 0) {
-        let supplied = WATER_REACH + 1;
-        if (this.get(x, y + 1, z) === WATER) supplied = Math.max(1, this.waterLevels.get(this.idx(x, y + 1, z)) ?? 0);
+        let supplied = reach + 1;
+        if (this.get(x, y + 1, z) === fluid) supplied = Math.max(1, this.waterLevels.get(this.idx(x, y + 1, z)) ?? 0);
         for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]] as const) {
-          if (this.get(x + dx, y, z + dz) !== WATER || [AIR, WATER].includes(this.get(x + dx, y - 1, z + dz))) continue;
+          if (this.get(x + dx, y, z + dz) !== fluid || [AIR, fluid].includes(this.get(x + dx, y - 1, z + dz))) continue;
           supplied = Math.min(supplied, (this.waterLevels.get(this.idx(x + dx, y, z + dz)) ?? 0) + 1);
         }
-        if (supplied > WATER_REACH) { this.set(x, y, z, AIR); continue; }
+        if (supplied > reach) { this.set(x, y, z, AIR); continue; }
         if (supplied !== level) {
-          level = supplied; this.waterLevels.set(i, level); this.onEdit?.(x, y, z, WATER);
+          level = supplied; this.waterLevels.set(i, level); this.onEdit?.(x, y, z, fluid);
           for (const [dx, dy, dz] of [[1,0,0],[-1,0,0],[0,-1,0],[0,0,1],[0,0,-1]] as const) {
-            if (this.get(x + dx, y + dy, z + dz) === WATER) this.waterQueue.add(this.idx(x + dx, y + dy, z + dz));
+            if (FLUID.has(this.get(x + dx, y + dy, z + dz))) this.waterQueue.add(this.idx(x + dx, y + dy, z + dz));
           }
         }
       }
       const spread = (nx: number, ny: number, nz: number, nextLevel: number) => {
-        if (!this.inBounds(nx, ny, nz) || ny < 1 || this.get(nx, ny, nz) !== AIR || this.spongeNear(nx, ny, nz)) return;
-        this.set(nx, ny, nz, WATER); this.waterLevels.set(this.idx(nx, ny, nz), nextLevel);
+        if (!this.inBounds(nx, ny, nz) || ny < 1 || this.get(nx, ny, nz) !== AIR || (fluid === WATER && this.spongeNear(nx, ny, nz))) return;
+        this.set(nx, ny, nz, fluid); this.waterLevels.set(this.idx(nx, ny, nz), nextLevel);
       };
       if (y > 1 && this.get(x, y - 1, z) === AIR) { spread(x, y - 1, z, Math.max(1, level)); this.waterQueue.add(i); continue; }
       // Falling columns spread only once they reach a solid bed, not in midair.
-      if (this.get(x, y - 1, z) === WATER && this.waterLevels.has(this.idx(x, y - 1, z))) continue;
-      if (level >= WATER_REACH) continue;
+      if (this.get(x, y - 1, z) === fluid && this.waterLevels.has(this.idx(x, y - 1, z))) continue;
+      if (level >= reach) continue;
       for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]] as const) spread(x + dx, y, z + dz, level + 1);
     }
   }
@@ -269,6 +281,8 @@ export class World {
         if (h > SEA + 14 && y >= h - 2) b = STONE; // bare peaks
         if (h <= SEA + 1 && y >= h - 3) b = SAND; // beaches
         if (b === STONE && hash(x * 7 + y, z * 13 - y, seed + 3) < 0.07) b = ORE;
+        if (b === STONE && y < 12 && y > 3 && hash(x * 5 + y, z * 9, seed + 109) < 0.015) b = DIAMOND;
+        if (b === STONE && y < 4 && hash(x * 3 + y, z, seed + 113) < 0.08) b = OBSIDIAN;
         if (b === STONE && y < 3 && y > 0 && hash(x, z * 3 + y, seed + 5) < 0.25) b = LAVA;
         this.data[this.idx(x, y, z)] = b;
       }
@@ -400,11 +414,11 @@ const FACES: { n: [number, number, number]; c: [number, number, number][]; shade
   { n: [0, 0, -1], c: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], shade: 0.7 },
 ];
 
-export function buildMesh(w: World, layer: "solid" | "water" | "glass" | "barrier" = "solid", bounds = { x: 0, z: 0, width: w.w, depth: w.d }) {
+export function buildMesh(w: World, layer: "solid" | "water" | "lava" | "glass" | "barrier" = "solid", bounds = { x: 0, z: 0, width: w.w, depth: w.d }) {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], uv: number[] = [], ind: number[] = [];
   for (let y = 0; y < H; y++) for (let z = bounds.z; z < Math.min(w.d, bounds.z + bounds.depth); z++) for (let x = bounds.x; x < Math.min(w.w, bounds.x + bounds.width); x++) {
     const b = w.data[w.idx(x, y, z)] as number;
-    if (!b || (layer === "barrier" ? b !== BARRIER : layer === "water" ? b !== WATER : layer === "glass" ? b !== GLASS : b === WATER || b === GLASS || b === BARRIER)) continue;
+    if (!b || (layer === "barrier" ? b !== BARRIER : layer === "water" ? b !== WATER : layer === "lava" ? b !== LAVA : layer === "glass" ? b !== GLASS : b === WATER || b === LAVA || b === GLASS || b === BARRIER)) continue;
     const block = BLOCKS[b];
     if (!block) continue;
     if (b === KEYPAD_DOOR) {
@@ -422,7 +436,7 @@ export function buildMesh(w: World, layer: "solid" | "water" | "glass" | "barrie
       let s = f.shade * tint;
       let c = base;
       if (b === GRASS && f.n[1] !== 1) c = f.n[1] === -1 ? (BLOCKS[DIRT]?.color ?? base) : [0.5, 0.45, 0.26];
-      const top = (b === WATER || b === LAVA) && w.get(x, y + 1, z) === AIR ? 0.12 : b === SPIKES ? 0.55 : 0;
+      const top = (b === WATER || b === LAVA) && w.get(x, y + 1, z) === AIR ? 0.12 + (w.waterLevels.get(w.idx(x, y, z)) ?? 0) * .06 : b === SPIKES ? 0.55 : 0;
       for (let k = 0; k < 4; k++) {
         const cc = f.c[k]; if (!cc) continue;
         const inset = b === SHRUB ? 0.14 : b === LADDER ? 0.08 : 0;
@@ -432,7 +446,8 @@ export function buildMesh(w: World, layer: "solid" | "water" | "glass" | "barrie
         col.push(c[0] * s, c[1] * s, c[2] * s);
       }
       const tile = b === GLASS ? 15 : b === STONE_BRICKS ? 16 : b === GENERATOR ? 12 : b === SHOCK_FENCE ? 13 : b === WIRE ? 14 : b === VENT ? 1 : b === BLAST_DOOR || b === POWER_DOOR || b === KEYPAD_DOOR ? 2 : b === CONCRETE ? 3 : b === LOG || b === BIRCH ? 4 : b === LEAVES || b === SHRUB || b === SPONGE ? 5 : b === STONE || b === ORE ? 6 : b === WATER ? 7 : b === GRASS && f.n[1] === 1 ? 8 : b === DIRT || b === SAND || (b === GRASS && f.n[1] === -1) ? 9 : b === PLANKS || b === LADDER ? 10 : b === BRICK ? 11 : 0;
-      uv.push(tile / 17, 0, tile / 17, 1, (tile + 1) / 17, 1, (tile + 1) / 17, 0);
+      if (b === LAVA) uv.push(0, 0, 0, 1, 1, 1, 1, 0);
+      else uv.push(tile / 17, 0, tile / 17, 1, (tile + 1) / 17, 1, (tile + 1) / 17, 0);
       ind.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
     }
   }

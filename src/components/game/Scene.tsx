@@ -1,3 +1,4 @@
+import { NetherPortal } from "./NetherPortal";
 import { HauntedScene, HauntedLamp } from "./HauntedScene";
 import { hauntedLight } from "@/game/haunted";
 import type { GamePreferences } from "@/game/preferences";
@@ -114,6 +115,7 @@ export function Scene({ game, onReady, prefs, onFps }: { game: Game; onReady: ()
     if (dk > 0 && dk < 1) sky.copy(DAY_SKY).lerp(DUSK, Math.sin(dk * Math.PI)).lerp(NIGHT_SKY, dk);
     else sky.copy(dk >= 1 ? NIGHT_SKY : DAY_SKY);
     if (game.haunted) sky.lerp(new THREE.Color("#536c72"), .25);
+    if (game.dimension === "nether") sky.set("#4c1716");
     scene.background = sky;
     if (scene.fog) {
       const fog = scene.fog as THREE.Fog;
@@ -127,8 +129,8 @@ export function Scene({ game, onReady, prefs, onFps }: { game: Game; onReady: ()
       sun.current.position.set(24 + Math.cos(t * Math.PI) * 30, 40, 24 + Math.sin(t * Math.PI) * 10);
       sun.current.color.set(dk > 0.95 ? "#8fa3d9" : "#fff1d6");
     }
-    if (amb.current) amb.current.intensity = 0.9 * (1 - dk) + 0.25;
-    if (lamp.current) { lamp.current.position.set(ex, ey, ez); lamp.current.intensity = dk * 18 * hauntedLight(game.time, game.haunted, game.hauntedFlicker); }
+    if (amb.current) amb.current.intensity = game.dimension === "nether" ? .9 : 0.9 * (1 - dk) + 0.25;
+    if (lamp.current) { lamp.current.position.set(ex, ey, ez); lamp.current.intensity = (game.dimension === "nether" ? 24 : dk * 18) * hauntedLight(game.time, game.haunted, game.hauntedFlicker); }
 
     const tg = game.target;
     if (hl.current) {
@@ -159,6 +161,7 @@ export function Scene({ game, onReady, prefs, onFps }: { game: Game; onReady: ()
 
   return (
     <>
+      <NetherPortal game={game} />
       <HauntedScene game={game} />
       <DefenseParts game={game} />
       <WorldDetails game={game} />

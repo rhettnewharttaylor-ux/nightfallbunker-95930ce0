@@ -55,3 +55,11 @@
 - [x] Keep chat listening while closed and show new-message chimes and unread badges.
 - [x] Show live typing indicators and persist read/unread progress per world member.
 - [x] Test message notifications and reading behavior. Live two-player typing, delivery, unread counts and read receipts passed; chime dispatch and muting passed automated tests. Audible quality needs a real-device check.
+
+## Nether dimension
+- [ ] Add Nether caverns, lava seas, portal travel and safe return without losing the main world.
+- [ ] Add netherite, netherrack, diamonds and obsidian to generation, mining and Inventory.
+- [ ] Preserve both dimensions in saves/backups and synchronize whole-group travel.
+- [ ] Test dimension persistence, portal rules and visible travel.
+- [ ] Make lava reddish, luminous and gently animated.
+- [ ] Give lava gravity, slower bounded spreading and fluid surfaces like water.
